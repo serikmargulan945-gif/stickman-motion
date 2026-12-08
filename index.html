@@ -1,57 +1,61 @@
 <!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080d18">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="./icon.svg" type="image/svg+xml">
-<title>Stickman Motion Capture</title>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d18"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>Stickman Motion Capture</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#080d18;color:#eef4ff;font:16px system-ui,Arial;overflow:hidden}
-#app{height:100dvh;display:flex;flex-direction:column}.top{padding:12px 16px;background:#111a2b;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:2}
-h1{font-size:17px;margin:0}.sub{font-size:12px;color:#9fb0cc;margin-top:3px}
-.controls{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;background:#0d1524;z-index:2}
-button{border:0;border-radius:10px;padding:11px 14px;font-weight:700;background:#2878ff;color:white}button.secondary{background:#26344c}button:disabled{opacity:.45}
-#stage{position:relative;flex:1;min-height:0}canvas{display:block;width:100%;height:100%}
-#cam{position:absolute;right:12px;bottom:12px;width:min(30vw,150px);border:2px solid #4d8dff;border-radius:12px;transform:scaleX(-1);background:#172033}
-#status{font-size:12px;color:#a9bbd8;padding:0 14px 10px;background:#0d1524}
-#hint{position:absolute;left:12px;top:12px;padding:8px 10px;border-radius:9px;background:#111a2bcc;color:#dce8ff;font-size:12px;max-width:70%}
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#080d18;color:#eef4ff;font:15px system-ui,Arial;min-height:100dvh}
+#app{min-height:100dvh;display:flex;flex-direction:column}.top{padding:10px 14px;background:#111a2b;display:flex;justify-content:space-between;align-items:center;gap:10px}h1{font-size:16px;margin:0}.sub{font-size:11px;color:#9fb0cc;margin-top:2px}
+.controls{display:flex;gap:7px;flex-wrap:wrap;padding:9px 12px;background:#0d1524;justify-content:center}
+button{border:0;border-radius:9px;padding:10px 12px;font-weight:700;background:#2878ff;color:white;font-size:13px}button.secondary{background:#26344c}button:disabled{opacity:.45}
+#stageWrap{flex:1;display:flex;align-items:center;justify-content:center;padding:6px;min-height:0}#stage{position:relative;width:min(100%,calc((100dvh - 155px)*1.7778));aspect-ratio:16/9;max-height:calc(100dvh - 155px);background:#080d18;border:1px solid #263957;border-radius:12px;overflow:hidden}canvas{display:block;width:100%;height:100%}
+#cam{position:absolute;right:8px;bottom:8px;width:clamp(86px,17%,170px);border:2px solid #4d8dff;border-radius:9px;transform:scaleX(-1);background:#172033}
+#hint{position:absolute;left:8px;top:8px;padding:7px 9px;border-radius:8px;background:#111a2bcc;color:#dce8ff;font-size:11px;max-width:60%;z-index:1}
+#status{font-size:12px;color:#a9bbd8;padding:8px 12px;background:#0d1524;text-align:center}
+@media(orientation:portrait){#stage{width:min(100%,calc((100dvh - 190px)*1.7778));max-height:calc(100dvh - 190px)}.sub{max-width:220px}}
 </style>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>console.log("Offline cache enabled")).catch(e=>console.warn("SW:",e)));}</script>
-</head>
-<body><div id="app">
-<header class="top"><div><h1>3D STICKMAN · MOTION CAPTURE</h1><div class="sub">Повторяй движения перед камерой · можно подготовить офлайн</div></div><div id="fps">-- FPS</div></header>
-<div class="controls"><button id="start">Включить камеру</button><button id="stop" class="secondary" disabled>Остановить</button><button id="reset" class="secondary">Сбросить позу</button></div>
-<div id="stage"><div id="hint">Поставь телефон устойчиво. Встань так, чтобы всё тело было видно.</div><video id="cam" playsinline muted></video></div>
-<div id="status">Статус: камера выключена · для офлайн-режима сначала загрузи модель при интернете</div></div>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));}</script></head>
+<body><div id="app"><header class="top"><div><h1>STICKMAN · MOTION CAPTURE</h1><div class="sub">Калибровка тела · тренировочный противник · формат 16:9</div></div><div id="fps">-- FPS</div></header>
+<div class="controls"><button id="start">Включить камеру</button><button id="scan" class="secondary" disabled>Сканировать тело</button><button id="stop" class="secondary" disabled>Остановить</button><button id="reset" class="secondary">Сбросить калибровку</button></div>
+<div id="stageWrap"><div id="stage"><div id="hint">1. Встань целиком в кадр. 2. Вытяни руки в стороны буквой T. 3. Нажми «Сканировать тело».</div><video id="cam" playsinline muted></video></div></div><div id="status">Статус: камера выключена. Для первого запуска нужен интернет, чтобы загрузить модель.</div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {PoseLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const stage=document.querySelector('#stage'),video=document.querySelector('#cam'),status=document.querySelector('#status'),fpsEl=document.querySelector('#fps');
+const stage=document.querySelector('#stage'),video=document.querySelector('#cam'),status=document.querySelector('#status'),fpsEl=document.querySelector('#fps'),scanBtn=document.querySelector('#scan');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x080d18);
-const camera=new THREE.PerspectiveCamera(42,1,.1,100);camera.position.set(0,1.3,7.4);camera.lookAt(0,1,0);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff,0x304060,2));
-const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(3,5,5);scene.add(key);
-const grid=new THREE.GridHelper(12,24,0x315078,0x1a2a42);grid.position.y=-1.05;scene.add(grid);
-const mat=new THREE.MeshStandardMaterial({color:0x42a5ff,roughness:.45,metalness:.15});
-const jointMat=new THREE.MeshStandardMaterial({color:0xeaf4ff});
-const joints=[];const bones=[];
-const jointGeo=new THREE.SphereGeometry(.075,16,12),boneGeo=new THREE.CylinderGeometry(.045,.045,1,10);
-for(let i=0;i<33;i++){const m=new THREE.Mesh(jointGeo,jointMat);scene.add(m);joints.push(m)}
-// Rebuild valid connection list (MediaPipe landmark indices)
-const links=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[27,31],[24,26],[26,28],[28,30],[30,32],[28,32],[0,11],[0,12]];
-for(const [a,b] of links){const mesh=new THREE.Mesh(boneGeo,mat);scene.add(mesh);bones.push({mesh,a,b})}
-const v=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);let landmarker=null,stream=null,lastVideoTime=-1,frames=0,lastFps=0;
-function resize(){const w=stage.clientWidth,h=stage.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(stage);resize();
-function mapPoint(p){return new THREE.Vector3((.5-p.x)*4.2,(.9-p.y)*4.2,(-p.z||0)*1.2)}
-function setBone(b,a,c){b.mesh.position.copy(a).add(c).multiplyScalar(.5);v.copy(c).sub(a);const len=v.length();b.mesh.scale.set(1,len,1);b.mesh.quaternion.setFromUnitVectors(up,v.normalize())}
-function updatePose(lm){if(!lm)return;const pts=lm.map(mapPoint);for(let i=0;i<33;i++){joints[i].visible=!!lm[i]&&lm[i].visibility>.25;if(joints[i].visible)joints[i].position.copy(pts[i])}for(const b of bones){const ok=lm[b.a]&&lm[b.b]&&lm[b.a].visibility>.25&&lm[b.b].visibility>.25;b.mesh.visible=!!ok;if(ok)setBone(b,pts[b.a],pts[b.b])}}
-async function init(){status.textContent='Статус: загружаю модель распознавания…';const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');landmarker=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5});}
-async function start(){try{document.querySelector('#start').disabled=true;await init();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});video.srcObject=stream;await video.play();document.querySelector('#stop').disabled=false;status.textContent='Статус: камера работает — двигайся перед телефоном';loop()}catch(e){status.textContent='Ошибка: '+(e.message||e)+' — открой сайт по HTTPS и разреши камеру';document.querySelector('#start').disabled=false}}
-function loop(){if(!stream)return; if(video.currentTime!==lastVideoTime&&landmarker){lastVideoTime=video.currentTime;const result=landmarker.detectForVideo(video,performance.now());updatePose(result.landmarks?.[0])}const now=performance.now();frames++;if(now-lastFps>1000){fpsEl.textContent=frames+' FPS';frames=0;lastFps=now}renderer.render(scene,camera);requestAnimationFrame(loop)}
-function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;document.querySelector('#start').disabled=false;document.querySelector('#stop').disabled=true;status.textContent='Статус: камера выключена'}
-document.querySelector('#start').addEventListener('click',start);document.querySelector('#stop').addEventListener('click',stop);document.querySelector('#reset').addEventListener('click',()=>{for(const j of joints)j.position.set(0,0,0)});
+const camera=new THREE.PerspectiveCamera(42,16/9,.1,100);camera.position.set(0,1.35,8.2);camera.lookAt(0,1,0);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));stage.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x304060,2));const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(3,5,5);scene.add(key);
+const grid=new THREE.GridHelper(13,26,0x315078,0x1a2a42);grid.position.y=-1.1;scene.add(grid);
+const playerMat=new THREE.MeshStandardMaterial({color:0x42a5ff,roughness:.45,metalness:.15}),playerJoint=new THREE.MeshStandardMaterial({color:0xeaf4ff});
+const enemyMat=new THREE.MeshStandardMaterial({color:0xff8b45,roughness:.5}),enemyJoint=new THREE.MeshStandardMaterial({color:0xffd8bd});
+const sphere=new THREE.SphereGeometry(.075,14,10),cylinder=new THREE.CylinderGeometry(.045,.045,1,10),up=new THREE.Vector3(0,1,0),tmp=new THREE.Vector3();
+const links=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[24,26],[26,28],[28,30]];
+const joints=[],bones=[];
+for(let i=0;i<33;i++){let m=new THREE.Mesh(sphere,playerJoint);scene.add(m);joints.push(m)}
+for(const [a,b] of links){let m=new THREE.Mesh(cylinder,playerMat);scene.add(m);bones.push({mesh:m,a,b})}
+function createEnemy(){const group=new THREE.Group();scene.add(group);const pts={head:[0,1.65,0],neck:[0,1.38,0],ls:[-.27,1.32,0],rs:[.27,1.32,0],le:[-.48,1.02,0],re:[.48,1.02,0],lw:[-.5,.75,0],rw:[.5,.75,0],hip:[0,.82,0],lh:[-.18,.8,0],rh:[.18,.8,0],lk:[-.2,.42,0],rk:[.2,.42,0],la:[-.2,.05,0],ra:[.2,.05,0]};
+const edges=[['neck','hip'],['neck','ls'],['ls','le'],['le','lw'],['neck','rs'],['rs','re'],['re','rw'],['hip','lh'],['lh','lk'],['lk','la'],['hip','rh'],['rh','rk'],['rk','ra']];
+const jm=new THREE.MeshStandardMaterial({color:0xffd8bd}),bm=new THREE.MeshStandardMaterial({color:0xff8b45});
+const ball=new THREE.Mesh(sphere,jm);ball.position.set(...pts.head);group.add(ball);
+for(const [a,b] of edges){const mesh=new THREE.Mesh(cylinder,bm);const A=new THREE.Vector3(...pts[a]),B=new THREE.Vector3(...pts[b]);mesh.position.copy(A).add(B).multiplyScalar(.5);tmp.copy(B).sub(A);mesh.scale.set(1,tmp.length(),1);mesh.quaternion.setFromUnitVectors(up,tmp.normalize());group.add(mesh)}
+group.position.set(2.05,-.95,0);return group}
+const enemy=createEnemy();let landmarker=null,stream=null,lastVideoTime=-1,frames=0,lastFps=0,latestLandmarks=null;
+let calibration=(()=>{try{return JSON.parse(localStorage.getItem('stickmanCalibration')||'null')}catch{return null}})();
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
+function worldPoint(p){const scale=calibration?.scale||4.2;return new THREE.Vector3((.5-p.x)*scale,(.9-p.y)*scale,(-p.z||0)*1.2)}
+function bone(b,a,c){b.mesh.position.copy(a).add(c).multiplyScalar(.5);tmp.copy(c).sub(a);const len=tmp.length();b.mesh.scale.set(1,len,1);b.mesh.quaternion.setFromUnitVectors(up,tmp.normalize())}
+function drawPose(lm){if(!lm)return;const pts=lm.map(worldPoint);for(let i=0;i<33;i++){const ok=lm[i]&&lm[i].visibility>.3;joints[i].visible=!!ok;if(ok)joints[i].position.copy(pts[i])}for(const b of bones){const ok=lm[b.a]&&lm[b.b]&&lm[b.a].visibility>.3&&lm[b.b].visibility>.3;b.mesh.visible=!!ok;if(ok)bone(b,pts[b.a],pts[b.b])}}
+function scanBody(){if(!latestLandmarks){status.textContent='Сначала включи камеру и дождись обнаружения тела.';return}const p=latestLandmarks,visible=i=>p[i]&&p[i].visibility>.55;
+if(![11,12,15,16,23,24,27,28].every(visible)){status.textContent='Не всё тело видно. Отойди немного дальше и повтори.';return}
+const shoulderY=(p[11].y+p[12].y)/2,wristsY=(p[15].y+p[16].y)/2;
+if(Math.abs(shoulderY-wristsY)>.17||Math.abs(p[15].y-p[16].y)>.22){status.textContent='Для сканирования вытяни обе руки строго в стороны, примерно горизонтально.';return}
+const bodyHeight=Math.max(.35,((p[27].y+p[28].y)/2)-p[0].y),armSpan=Math.abs(p[15].x-p[16].x),shoulderWidth=Math.abs(p[11].x-p[12].x);
+const data={scale:Math.min(6.2,Math.max(3.2,3.2/bodyHeight)),bodyHeight,armSpan,shoulderWidth,created:Date.now()};
+calibration=data;try{localStorage.setItem('stickmanCalibration',JSON.stringify(data))}catch{}
+status.textContent='Сканирование завершено! Длина корпуса, рук и ног откалибрована и сохранена только на этом устройстве.';
+document.querySelector('#hint').textContent='Калибровка сохранена. Синий — ты, оранжевый — тренировочный противник.'}
+async function init(){if(landmarker)return;status.textContent='Загружаю модель распознавания…';const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');landmarker=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5})}
+async function start(){try{document.querySelector('#start').disabled=true;await init();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});video.srcObject=stream;await video.play();document.querySelector('#stop').disabled=false;scanBtn.disabled=false;status.textContent='Камера работает. Встань целиком в кадр и вытянуть руки в стороны для сканирования.';loop()}catch(e){status.textContent='Ошибка: '+(e.message||e)+' — нужен HTTPS и доступ к камере';document.querySelector('#start').disabled=false}}
+function loop(){if(!stream)return;if(video.currentTime!==lastVideoTime&&landmarker){lastVideoTime=video.currentTime;const r=landmarker.detectForVideo(video,performance.now());latestLandmarks=r.landmarks?.[0]||null;if(latestLandmarks)drawPose(latestLandmarks)}const now=performance.now();frames++;if(now-lastFps>1000){fpsEl.textContent=frames+' FPS';frames=0;lastFps=now}enemy.position.y=-.95+Math.sin(now*.002)*.035;renderer.render(scene,camera);requestAnimationFrame(loop)}
+function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;document.querySelector('#start').disabled=false;document.querySelector('#stop').disabled=true;scanBtn.disabled=true;status.textContent='Камера выключена'}
+document.querySelector('#start').addEventListener('click',start);document.querySelector('#stop').addEventListener('click',stop);scanBtn.addEventListener('click',scanBody);document.querySelector('#reset').addEventListener('click',()=>{calibration=null;localStorage.removeItem('stickmanCalibration');status.textContent='Калибровка сброшена. Включи камеру и отсканируй тело заново.'});
 renderer.setAnimationLoop(()=>{if(!stream)renderer.render(scene,camera)});
 </script></body></html>
