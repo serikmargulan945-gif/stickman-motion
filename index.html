@@ -37,6 +37,13 @@ button{border:0;border-radius:9px;padding:10px 12px;font-weight:700;background:#
 @keyframes avatarReach{0%{transform:translateX(-35px) rotate(-8deg)}45%{transform:translateX(20px) rotate(18deg) scale(1.08)}75%{transform:translateX(20px) rotate(0)}100%{transform:translateX(0)}}
 #menuStatus{min-height:22px;color:#a9c8f3;font-size:13px;margin-top:14px}
 @media(max-width:480px){#calibrationScreen .panel,#mainMenu .panel{padding:18px}.menuButtons{grid-template-columns:1fr 1fr}.menuButtons button{font-size:14px;min-height:58px}}
+#pauseMenu{display:none;position:fixed;inset:0;z-index:10;align-items:center;justify-content:center;padding:20px;background:#030711bb;backdrop-filter:blur(9px);text-align:center}
+.pausePanel{width:min(460px,100%);padding:24px;border:1px solid #ffffff2b;border-radius:22px;background:#0c1729f2;box-shadow:0 20px 70px #000b}
+.pausePanel h2{font-size:34px;margin:8px 0}.pausePanel p{color:#b8c8e2;line-height:1.5}
+.pauseButtons{display:grid;gap:10px;margin-top:20px}.pauseButtons button{min-height:52px;font-size:15px}
+#pauseStatus{min-height:20px;color:#9fc8ff;font-size:13px;margin-top:12px}
+#gameHud{display:none;position:fixed;z-index:4;top:12px;left:12px;right:12px;justify-content:space-between;gap:8px;pointer-events:none}
+#gameHud span{background:#091426cc;border:1px solid #ffffff22;border-radius:10px;padding:9px 12px;color:#dceaff;font-size:11px;font-weight:800;letter-spacing:.04em}
 </style>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));}</script></head>
 <body><div id="app"><header class="top"><div><h1>STICKMAN · MOTION CAPTURE</h1><div class="sub">Калибровка тела · тренировочный противник</div></div><div id="fps">-- FPS</div></header>
@@ -45,7 +52,7 @@ button{border:0;border-radius:9px;padding:10px 12px;font-weight:700;background:#
 <div id="calibrationScreen"><div class="panel"><div class="eyebrow">MOTION CAPTURE · CALIBRATION</div><h2>Встань в контур</h2><p id="calibrationText">Разреши доступ к камере. Поставь телефон так, чтобы всё тело было видно, и прими T-позу.</p>
 <svg class="poseGuide" viewBox="0 0 240 250" aria-label="Контур человека в T-позе"><g fill="none" stroke="#74c5ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="120" cy="36" r="17"/><path d="M120 55 V145 M38 86 H202 M120 145 L78 222 M120 145 L162 222 M38 86 L38 105 M202 86 L202 105"/></g><g fill="#74c5ff"><circle cx="38" cy="86" r="5"/><circle cx="202" cy="86" r="5"/><circle cx="78" cy="222" r="5"/><circle cx="162" cy="222" r="5"/></g></svg>
 <div class="eyebrow" id="scanLabel">ОЖИДАНИЕ КАМЕРЫ</div><div id="scanProgress"><div id="scanBar"></div></div></div></div>
-<div id="mainMenu"><div class="panel"><div class="eyebrow">STICKMAN MOTION</div><div id="menuAvatar" class="menuAvatar">🕴️</div><h2>Главное меню</h2><p>Выбери режим. Твой 3D-персонаж будет подходить к выбранному пункту и нажимать его.</p><div class="menuButtons"><button data-mode="offline">Одиночная игра</button><button data-mode="online">Мультиплеер</button><button class="secondary" data-mode="character">Персонаж</button><button class="secondary" data-mode="settings">Настройки</button></div><div id="menuStatus">Калибровка завершена</div></div></div></div>
+<div id="mainMenu"><div class="panel"><div class="eyebrow">STICKMAN MOTION</div><div id="menuAvatar" class="menuAvatar">🕴️</div><h2>Главное меню</h2><p>Выбери режим. Твой 3D-персонаж будет подходить к выбранному пункту и нажимать его.</p><div class="menuButtons"><button data-mode="offline">Одиночная игра</button><button data-mode="online">Мультиплеер</button><button class="secondary" data-mode="character">Персонаж</button><button class="secondary" data-mode="settings">Настройки</button></div><div id="menuStatus">Калибровка завершена</div></div></div><div id="pauseMenu"><div class="pausePanel"><div class="eyebrow">ИГРА НА ПАУЗЕ</div><h2>Пауза</h2><p>Скрести руки крестом X перед грудью, чтобы снова открыть это меню.</p><div class="pauseButtons"><button id="resumeGame">Продолжить игру</button><button id="pauseSettings" class="secondary">Настройки</button><button id="restartGame" class="secondary">Перезапустить бой</button><button id="backToMenu" class="secondary">Главное меню</button></div><div id="pauseStatus"></div></div></div><div id="gameHud"><span>ОДИНОЧНАЯ ИГРА · ЛЁГКИЙ ПРОТИВНИК</span><span id="gestureHint">X руками — пауза</span></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {PoseLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -65,21 +72,62 @@ const links=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23
 const joints=[],bones=[];
 for(let i=0;i<33;i++){let m=new THREE.Mesh(sphere,playerJoint);scene.add(m);joints.push(m)}
 for(const [a,b] of links){let m=new THREE.Mesh(cylinder,playerMat);scene.add(m);bones.push({mesh:m,a,b})}
-function createEnemy(){const group=new THREE.Group();scene.add(group);const pts={head:[0,1.65,0],neck:[0,1.38,0],ls:[-.27,1.32,0],rs:[.27,1.32,0],le:[-.48,1.02,0],re:[.48,1.02,0],lw:[-.5,.75,0],rw:[.5,.75,0],hip:[0,.82,0],lh:[-.18,.8,0],rh:[.18,.8,0],lk:[-.2,.42,0],rk:[.2,.42,0],la:[-.2,.05,0],ra:[.2,.05,0]};
-const edges=[['neck','hip'],['neck','ls'],['ls','le'],['le','lw'],['neck','rs'],['rs','re'],['re','rw'],['hip','lh'],['lh','lk'],['lk','la'],['hip','rh'],['rh','rk'],['rk','ra']];
-const jm=new THREE.MeshStandardMaterial({color:0xffd8bd}),bm=new THREE.MeshStandardMaterial({color:0xff8b45});
-const ball=new THREE.Mesh(sphere,jm);ball.position.set(...pts.head);group.add(ball);
-for(const [a,b] of edges){const mesh=new THREE.Mesh(cylinder,bm);const A=new THREE.Vector3(...pts[a]),B=new THREE.Vector3(...pts[b]);mesh.position.copy(A).add(B).multiplyScalar(.5);tmp.copy(B).sub(A);mesh.scale.set(1,tmp.length(),1);mesh.quaternion.setFromUnitVectors(up,tmp.normalize());group.add(mesh)}
-group.position.set(2.05,-.95,0);return group}
+function createEnemy(){
+ const group=new THREE.Group();scene.add(group);
+ const jm=new THREE.MeshStandardMaterial({color:0xffd8bd}),bm=new THREE.MeshStandardMaterial({color:0xff8b45});
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(.19,22,16),jm);group.add(ball);
+ const parts={head:ball,segments:{}};
+ const edges=[['neck','hip'],['neck','ls'],['ls','le'],['le','lw'],['neck','rs'],['rs','re'],['re','rw'],['hip','lh'],['lh','lk'],['lk','la'],['hip','rh'],['rh','rk'],['rk','ra']];
+ for(const [a,b] of edges){const mesh=new THREE.Mesh(cylinder,bm);group.add(mesh);parts.segments[a+'_'+b]=mesh}
+ group.userData.parts=parts;group.position.set(2.05,-.95,0);return group
+}
+function updateEnemy(now){
+ if(!gameActive||gamePaused)return;
+ const t=now/1000,phase=t%7,approach=phase<2?phase/2:phase<4?1:phase<6?1-(phase-4)/2:0;
+ const x=2.05-approach*.72;enemy.position.x=x;enemy.position.y=-.95+Math.sin(t*2.1)*.035;enemy.rotation.y=Math.sin(t*.8)*.08;
+ const punch=phase>2.25&&phase<3.05?Math.sin((phase-2.25)/.8*Math.PI):0;
+ const guard=.5+Math.sin(t*1.4)*.08;
+ const P={
+ head:[0,1.65,0],neck:[0,1.38,0],ls:[-.27,1.32,0],rs:[.27,1.32,0],
+ le:[-.48,1.02,0],re:[.48,1.02,-.04-punch*.22],lw:[-.5,.75,0],rw:[.5,.75,-.12-punch*.58],
+ hip:[0,.82,0],lh:[-.18,.8,0],rh:[.18,.8,0],
+ lk:[-.2,.42,0],rk:[.2,.42,0],la:[-.2,.05,0],ra:[.2,.05,0]};
+ P.le[1]=1.02+guard*.12;P.re[1]=1.02+guard*.12;
+ const parts=enemy.userData.parts;parts.head.position.set(...P.head);
+ for(const [a,b] of [['neck','hip'],['neck','ls'],['ls','le'],['le','lw'],['neck','rs'],['rs','re'],['re','rw'],['hip','lh'],['lh','lk'],['lk','la'],['hip','rh'],['rh','rk'],['rk','ra']]){
+  const A=new THREE.Vector3(...P[a]),B=new THREE.Vector3(...P[b]),m=parts.segments[a+'_'+b];
+  m.position.copy(A).add(B).multiplyScalar(.5);tmp.copy(B).sub(A);m.scale.set(1,tmp.length(),1);m.quaternion.setFromUnitVectors(up,tmp.normalize());
+ }
+}
 const enemy=createEnemy();let landmarker=null,stream=null,lastVideoTime=-1,frames=0,lastFps=0,latestLandmarks=null;
-let calibration=(()=>{try{return JSON.parse(localStorage.getItem('stickmanCalibration')||'null')}catch{return null}})();\nlet scanHoldStart=0,scanDone=false;const scanBar=document.querySelector('#scanBar'),scanLabel=document.querySelector('#scanLabel');
+let calibration=(()=>{try{return JSON.parse(localStorage.getItem('stickmanCalibration')||'null')}catch{return null}})();
+let gameActive=false,gamePaused=false,xGestureStart=0,xGestureLatched=false;
+const pauseMenu=document.querySelector('#pauseMenu'),gameHud=document.querySelector('#gameHud'),pauseStatus=document.querySelector('#pauseStatus');
+function openPause(){if(!gameActive||gamePaused)return;gamePaused=true;pauseMenu.style.display='flex';pauseStatus.textContent='Игра остановлена';}
+function closePause(){gamePaused=false;pauseMenu.style.display='none';xGestureStart=0;xGestureLatched=true;}
+function startGame(){gameActive=true;gamePaused=false;document.querySelector('#mainMenu').style.display='none';document.querySelector('#calibrationScreen').style.display='none';pauseMenu.style.display='none';gameHud.style.display='flex';enemy.position.set(2.05,-.95,0);document.querySelector('#menuStatus').textContent='Бой начался';}
+document.querySelectorAll('#mainMenu [data-mode]').forEach(btn=>btn.addEventListener('click',()=>{const mode=btn.dataset.mode;if(mode==='offline'){startGame();return;}const labels={online:'Мультиплеер появится в следующей версии.',character:'Выбор персонажа пока разрабатывается.',settings:'Настройки пока разрабатываются.'};document.querySelector('#menuStatus').textContent=labels[mode]||'Скоро будет доступно.';}));
+document.querySelector('#resumeGame').addEventListener('click',closePause);
+document.querySelector('#pauseSettings').addEventListener('click',()=>pauseStatus.textContent='Настройки добавим следующим этапом.');
+document.querySelector('#restartGame').addEventListener('click',()=>{enemy.position.set(2.05,-.95,0);closePause();});
+document.querySelector('#backToMenu').addEventListener('click',()=>{gameActive=false;gamePaused=false;pauseMenu.style.display='none';gameHud.style.display='none';document.querySelector('#mainMenu').style.display='flex';document.querySelector('#menuStatus').textContent='Возвращение в главное меню';});
+function detectPauseGesture(p,now){
+ if(!gameActive||gamePaused||!p)return;
+ const visible=i=>p[i]&&p[i].visibility>.65;
+ if(![11,12,15,16,23,24].every(visible)){xGestureStart=0;return;}
+ const wristsCrossed=p[15].x>p[16].x;
+ const wristsAtChest=p[15].y>Math.min(p[11].y,p[12].y)-.12&&p[15].y<((p[23].y+p[24].y)/2)&&p[16].y>Math.min(p[11].y,p[12].y)-.12&&p[16].y<((p[23].y+p[24].y)/2);
+ if(wristsCrossed&&wristsAtChest){if(!xGestureStart)xGestureStart=now;if(now-xGestureStart>1100&&!xGestureLatched){openPause();xGestureLatched=true;}}else{xGestureStart=0;xGestureLatched=false;}
+}
+
+let scanHoldStart=0,scanDone=false;const scanBar=document.querySelector('#scanBar'),scanLabel=document.querySelector('#scanLabel');
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
 function worldPoint(p){const scale=calibration?.scale||4.2;return new THREE.Vector3((.5-p.x)*scale-1.15,(.9-p.y)*scale,(-p.z||0)*1.2)}
 function bone(b,a,c){b.mesh.position.copy(a).add(c).multiplyScalar(.5);tmp.copy(c).sub(a);const len=tmp.length();b.mesh.scale.set(1,len,1);b.mesh.quaternion.setFromUnitVectors(up,tmp.normalize())}
 function drawPose(lm){if(!lm)return;const pts=lm.map(worldPoint);for(let i=0;i<33;i++){const ok=lm[i]&&lm[i].visibility>.3;joints[i].visible=!!ok;if(ok)joints[i].position.copy(pts[i])}for(const b of bones){const ok=lm[b.a]&&lm[b.b]&&lm[b.a].visibility>.3&&lm[b.b].visibility>.3;b.mesh.visible=!!ok;if(ok)bone(b,pts[b.a],pts[b.b])}const core=[11,12,23,24].every(i=>lm[i]&&lm[i].visibility>.3);headMesh.visible=!!(lm[0]&&lm[0].visibility>.3);chestMesh.visible=core;pelvisMesh.visible=core;if(headMesh.visible){headMesh.position.copy(pts[0]);headMesh.position.y+=.12}if(core){const s=pts[11].clone().add(pts[12]).multiplyScalar(.5),hip=pts[23].clone().add(pts[24]).multiplyScalar(.5);chestMesh.position.copy(s).lerp(hip,.34);chestMesh.scale.set(Math.max(.16,s.distanceTo(pts[11])*.95),Math.max(.22,s.distanceTo(hip)*.34),.14);pelvisMesh.position.copy(s).lerp(hip,.88);pelvisMesh.scale.set(.22,.16,.14)}}
 function scanBody(){if(!latestLandmarks)return;const p=latestLandmarks,visible=i=>p[i]&&p[i].visibility>.55;if(![11,12,15,16,23,24,27,28].every(visible))return;const shoulderY=(p[11].y+p[12].y)/2,wristsY=(p[15].y+p[16].y)/2;if(Math.abs(shoulderY-wristsY)>.17||Math.abs(p[15].y-p[16].y)>.22)return;const bodyHeight=Math.max(.35,((p[27].y+p[28].y)/2)-p[0].y),armSpan=Math.abs(p[15].x-p[16].x),shoulderWidth=Math.abs(p[11].x-p[12].x);const data={scale:Math.min(6.2,Math.max(3.2,3.2/bodyHeight)),bodyHeight,armSpan,shoulderWidth,created:Date.now()};calibration=data;try{localStorage.setItem('stickmanCalibration',JSON.stringify(data))}catch{}scanDone=true;document.querySelector('#calibrationScreen').style.display='none';document.querySelector('#mainMenu').style.display='flex';document.querySelector('#menuStatus').textContent='Сканирование завершено · профиль сохранён на устройстве';}
-async function init(){if(landmarker)return;status.textContent='Загружаю модель распознавания…';const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');landmarker=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5})}
+async function init(){if(landmarker)return;if(status)status.textContent='Загружаю модель распознавания…';const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');landmarker=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5})}
 async function start(){try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Браузер не поддерживает камеру или страница открыта не по HTTPS.');stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});video.srcObject=stream;await video.play();document.querySelector('#calibrationText').textContent='Камера включена. Загружаю распознавание движений…';loop();try{await init();document.querySelector('#calibrationText').textContent='Встань в контур целиком и вытяни руки в стороны буквой T. Сканирование начнётся автоматически.';scanLabel.textContent='ОЖИДАНИЕ T-ПОЗЫ'}catch(modelError){document.querySelector('#calibrationText').textContent='Не удалось загрузить модель. Проверь интернет и обнови страницу.';scanLabel.textContent='ОШИБКА ЗАГРУЗКИ'}}catch(e){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;document.querySelector('#calibrationText').textContent='Не удалось получить доступ к камере. Разреши доступ в браузере и обнови страницу.';const messages={NotAllowedError:'Доступ к камере запрещён. Разреши камеру для github.io в настройках браузера.',NotFoundError:'Камера не найдена.',NotReadableError:'Камера занята другим приложением. Закрой другие приложения с камерой и попробуй снова.',SecurityError:'Браузер заблокировал камеру. Открой сайт по HTTPS.'};document.querySelector('#calibrationText').textContent=messages[e.name]||('Не удалось включить камеру: '+(e.message||e))}}
-function loop(){if(!stream)return;if(video.currentTime!==lastVideoTime&&landmarker){lastVideoTime=video.currentTime;const r=landmarker.detectForVideo(video,performance.now());latestLandmarks=r.landmarks?.[0]||null;if(latestLandmarks){drawPose(latestLandmarks);if(!scanDone){const p=latestLandmarks,ok=i=>p[i]&&p[i].visibility>.55;const ready=[11,12,15,16,23,24,27,28].every(ok)&&Math.abs((p[11].y+p[12].y)/2-(p[15].y+p[16].y)/2)<.17&&Math.abs(p[15].y-p[16].y)<.22;if(ready){if(!scanHoldStart)scanHoldStart=performance.now();const progress=Math.min(1,(performance.now()-scanHoldStart)/1800);scanBar.style.width=(progress*100)+'%';scanLabel.textContent='СКАНИРОВАНИЕ '+Math.round(progress*100)+'%';if(progress>=1)scanBody()}else{scanHoldStart=0;scanBar.style.width='0%';scanLabel.textContent='ПРИМИ T-ПОЗУ'}}}}const now=performance.now();frames++;if(now-lastFps>1000){fpsEl.textContent=frames+' FPS';frames=0;lastFps=now}enemy.position.y=-.95+Math.sin(now*.002)*.035;renderer.render(scene,camera);requestAnimationFrame(loop)}
-renderer.setAnimationLoop(()=>{if(!stream)renderer.render(scene,camera)});\n// Camera starts automatically; the browser still asks the player to grant permission.\nstart();
+function loop(){if(!stream)return;if(video.currentTime!==lastVideoTime&&landmarker){lastVideoTime=video.currentTime;const r=landmarker.detectForVideo(video,performance.now());latestLandmarks=r.landmarks?.[0]||null;if(latestLandmarks){drawPose(latestLandmarks);detectPauseGesture(latestLandmarks,performance.now());if(!scanDone){const p=latestLandmarks,ok=i=>p[i]&&p[i].visibility>.55;const ready=[11,12,15,16,23,24,27,28].every(ok)&&Math.abs((p[11].y+p[12].y)/2-(p[15].y+p[16].y)/2)<.17&&Math.abs(p[15].y-p[16].y)<.22;if(ready){if(!scanHoldStart)scanHoldStart=performance.now();const progress=Math.min(1,(performance.now()-scanHoldStart)/1800);scanBar.style.width=(progress*100)+'%';scanLabel.textContent='СКАНИРОВАНИЕ '+Math.round(progress*100)+'%';if(progress>=1)scanBody()}else{scanHoldStart=0;scanBar.style.width='0%';scanLabel.textContent='ПРИМИ T-ПОЗУ'}}}}const now=performance.now();frames++;if(now-lastFps>1000){if(fpsEl)fpsEl.textContent=frames+' FPS';frames=0;lastFps=now}updateEnemy(now);renderer.render(scene,camera);requestAnimationFrame(loop)}
+renderer.setAnimationLoop(null);\n// Camera starts automatically; the browser still asks the player to grant permission.\nstart();
 </script></body></html>
