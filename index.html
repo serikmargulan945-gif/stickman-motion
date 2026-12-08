@@ -40,7 +40,7 @@ group.position.set(2.05,-.95,0);return group}
 const enemy=createEnemy();let landmarker=null,stream=null,lastVideoTime=-1,frames=0,lastFps=0,latestLandmarks=null;
 let calibration=(()=>{try{return JSON.parse(localStorage.getItem('stickmanCalibration')||'null')}catch{return null}})();
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
-function worldPoint(p){const scale=calibration?.scale||4.2;return new THREE.Vector3((.5-p.x)*scale,(.9-p.y)*scale,(-p.z||0)*1.2)}
+function worldPoint(p){const scale=calibration?.scale||4.2;return new THREE.Vector3((.5-p.x)*scale-1.15,(.9-p.y)*scale,(-p.z||0)*1.2)}
 function bone(b,a,c){b.mesh.position.copy(a).add(c).multiplyScalar(.5);tmp.copy(c).sub(a);const len=tmp.length();b.mesh.scale.set(1,len,1);b.mesh.quaternion.setFromUnitVectors(up,tmp.normalize())}
 function drawPose(lm){if(!lm)return;const pts=lm.map(worldPoint);for(let i=0;i<33;i++){const ok=lm[i]&&lm[i].visibility>.3;joints[i].visible=!!ok;if(ok)joints[i].position.copy(pts[i])}for(const b of bones){const ok=lm[b.a]&&lm[b.b]&&lm[b.a].visibility>.3&&lm[b.b].visibility>.3;b.mesh.visible=!!ok;if(ok)bone(b,pts[b.a],pts[b.b])}}
 function scanBody(){if(!latestLandmarks){status.textContent='Сначала включи камеру и дождись обнаружения тела.';return}const p=latestLandmarks,visible=i=>p[i]&&p[i].visibility>.55;
