@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stickman Motion Capture</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#080d18;color:#eef4ff;font:16px system-ui,Arial;overflow:hidden}
+#app{height:100dvh;display:flex;flex-direction:column}.top{padding:12px 16px;background:#111a2b;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:2}
+h1{font-size:17px;margin:0}.sub{font-size:12px;color:#9fb0cc;margin-top:3px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;background:#0d1524;z-index:2}
+button{border:0;border-radius:10px;padding:11px 14px;font-weight:700;background:#2878ff;color:white}button.secondary{background:#26344c}button:disabled{opacity:.45}
+#stage{position:relative;flex:1;min-height:0}canvas{display:block;width:100%;height:100%}
+#cam{position:absolute;right:12px;bottom:12px;width:min(30vw,150px);border:2px solid #4d8dff;border-radius:12px;transform:scaleX(-1);background:#172033}
+#status{font-size:12px;color:#a9bbd8;padding:0 14px 10px;background:#0d1524}
+#hint{position:absolute;left:12px;top:12px;padding:8px 10px;border-radius:9px;background:#111a2bcc;color:#dce8ff;font-size:12px;max-width:70%}
+</style>
+</head>
+<body><div id="app">
+<header class="top"><div><h1>3D STICKMAN · MOTION CAPTURE</h1><div class="sub">Повторяй движения перед камерой</div></div><div id="fps">-- FPS</div></header>
+<div class="controls"><button id="start">Включить камеру</button><button id="stop" class="secondary" disabled>Остановить</button><button id="reset" class="secondary">Сбросить позу</button></div>
+<div id="stage"><div id="hint">Поставь телефон устойчиво. Встань так, чтобы всё тело было видно.</div><video id="cam" playsinline muted></video></div>
+<div id="status">Статус: камера выключена</div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {PoseLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const stage=document.querySelector('#stage'),video=document.querySelector('#cam'),status=document.querySelector('#status'),fpsEl=document.querySelector('#fps');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x080d18);
+const camera=new THREE.PerspectiveCamera(42,1,.1,100);camera.position.set(0,1.3,7.4);camera.lookAt(0,1,0);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x304060,2));
+const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(3,5,5);scene.add(key);
+const grid=new THREE.GridHelper(12,24,0x315078,0x1a2a42);grid.position.y=-1.05;scene.add(grid);
+const mat=new THREE.MeshStandardMaterial({color:0x42a5ff,roughness:.45,metalness:.15});
+const jointMat=new THREE.MeshStandardMaterial({color:0xeaf4ff});
+const joints=[];const bones=[];
+const jointGeo=new THREE.SphereGeometry(.075,16,12),boneGeo=new THREE.CylinderGeometry(.045,.045,1,10);
+for(let i=0;i<33;i++){const m=new THREE.Mesh(jointGeo,jointMat);scene.add(m);joints.push(m)}
+const pairs=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[27,31],[24,26],[26,28],[28,30],[28,32],[11, LEFT=0]];
+// Rebuild valid connection list (MediaPipe landmark indices)
+const links=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[27,31],[24,26],[26,28],[28,30],[30,32],[28,32],[0,11],[0,12]];
+for(const [a,b] of links){const mesh=new THREE.Mesh(boneGeo,mat);scene.add(mesh);bones.push({mesh,a,b})}
+const v=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);let landmarker=null,stream=null,lastVideoTime=-1,lastFrame=performance.now(),frames=0,lastFps=0;
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(stage);resize();
+function mapPoint(p){return new THREE.Vector3((.5-p.x)*4.2,(.9-p.y)*4.2,(-p.z||0)*1.2)}
+function setBone(b,a,c){b.mesh.position.copy(a).add(c).multiplyScalar(.5);v.copy(c).sub(a);const len=v.length();b.mesh.scale.set(1,len,1);b.mesh.quaternion.setFromUnitVectors(up,v.normalize())}
+function updatePose(lm){if(!lm)return;const pts=lm.map(mapPoint);for(let i=0;i<33;i++){joints[i].visible=!!lm[i]&&lm[i].visibility>.25;if(joints[i].visible)joints[i].position.copy(pts[i])}for(const b of bones){const ok=lm[b.a]&&lm[b.b]&&lm[b.a].visibility>.25&&lm[b.b].visibility>.25;b.mesh.visible=!!ok;if(ok)setBone(b,pts[b.a],pts[b.b])}}
+async function init(){status.textContent='Статус: загружаю модель распознавания…';const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');landmarker=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5});}
+async function start(){try{document.querySelector('#start').disabled=true;await init();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});video.srcObject=stream;await video.play();document.querySelector('#stop').disabled=false;status.textContent='Статус: камера работает — двигайся перед телефоном';loop()}catch(e){status.textContent='Ошибка: '+(e.message||e)+' — открой сайт по HTTPS и разреши камеру';document.querySelector('#start').disabled=false}}
+function loop(){if(!stream)return; if(video.currentTime!==lastVideoTime&&landmarker){lastVideoTime=video.currentTime;const result=landmarker.detectForVideo(video,performance.now());updatePose(result.landmarks?.[0])}const now=performance.now();frames++;if(now-lastFps>1000){fpsEl.textContent=frames+' FPS';frames=0;lastFps=now}renderer.render(scene,camera);requestAnimationFrame(loop)}
+function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}video.srcObject=null;document.querySelector('#start').disabled=false;document.querySelector('#stop').disabled=true;status.textContent='Статус: камера выключена'}
+document.querySelector('#start').addEventListener('click',start);document.querySelector('#stop').addEventListener('click',stop);document.querySelector('#reset').addEventListener('click',()=>{for(const j of joints)j.position.set(0,0,0)});
+renderer.setAnimationLoop(()=>{if(!stream)renderer.render(scene,camera)});
+</script></body></html>
