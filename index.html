@@ -19,15 +19,26 @@ button{border:0;border-radius:9px;padding:10px 12px;font-weight:700;background:#
 #cam{inset:0;width:100%;height:100%;max-height:none;object-fit:cover;border:0;border-radius:0;transform:scaleX(-1);z-index:0}
 #stage canvas{position:absolute;inset:0;z-index:1;pointer-events:none}
 #hint{display:none}
-#calibrationScreen,#mainMenu{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:22px;background:linear-gradient(180deg,rgba(4,9,19,.42),rgba(4,9,19,.78));text-align:center}
-#calibrationScreen .panel,#mainMenu .panel{width:min(560px,100%);padding:22px;border:1px solid #ffffff24;border-radius:24px;background:rgba(9,17,32,.82);backdrop-filter:blur(16px);box-shadow:0 20px 70px #0008}
+#calibrationScreen{position:fixed;inset:0;z-index:5;display:flex;align-items:stretch;justify-content:center;padding:0;background:rgba(145,145,137,.48);text-align:center;color:#fff;pointer-events:none}
+#calibrationScreen .panel{position:relative;width:100%;height:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+#mainMenu{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;padding:22px;background:radial-gradient(ellipse at 50% 35%,#17345acc,#050914f2 70%);text-align:center}
+#mainMenu .panel{width:min(560px,100%);padding:22px;border:1px solid #ffffff24;border-radius:24px;background:rgba(9,17,32,.82);backdrop-filter:blur(16px);box-shadow:0 20px 70px #0008}
 .eyebrow{font-size:11px;letter-spacing:.2em;color:#72b4ff;font-weight:800}
-#calibrationScreen h2,#mainMenu h2{font-size:clamp(24px,5vw,38px);margin:8px 0;color:#fff}
-#calibrationScreen p,#mainMenu p{color:#b8c8e2;line-height:1.5;margin:8px auto 14px}
-.poseGuide{width:min(250px,60vw);height:250px;margin:8px auto 12px;display:block;filter:drop-shadow(0 0 12px #55aaff88)}
-#scanProgress{height:6px;border-radius:8px;background:#ffffff20;overflow:hidden;margin-top:14px}
-#scanBar{height:100%;width:0;background:linear-gradient(90deg,#318bff,#61e6ff);transition:width .15s}
-#mainMenu{display:none;background:radial-gradient(ellipse at 50% 35%,#17345acc,#050914f2 70%)}
+#mainMenu h2{font-size:clamp(24px,5vw,38px);margin:8px 0;color:#fff}
+#mainMenu p{color:#b8c8e2;line-height:1.5;margin:8px auto 14px}
+.scanTop{width:94%;margin:8vh auto 0;padding:10px 12px;border:3px solid #e7ed25;border-radius:24px;display:flex;justify-content:space-around;align-items:center;background:#7778}
+.scanCheck{width:58px;height:58px;border-radius:50%;background:#08bd4d;display:grid;place-items:center;font-size:30px;font-weight:900;color:white;box-shadow:0 0 16px #00ff7770}
+.scanGuide{width:min(88vw,390px);height:57vh;max-height:570px;flex:0 1 auto;filter:drop-shadow(0 0 5px #fff)}
+.scanGuide path,.scanGuide ellipse{fill:none;stroke:#f4f4f0;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+.scanFoot{width:min(64vw,240px);height:70px;margin-bottom:9vh;position:relative;filter:drop-shadow(0 0 16px #fff)}
+.scanFoot:before,.scanFoot:after{content:"";position:absolute;bottom:0;width:44px;height:58px;background:#303238;border-radius:55% 45% 48% 52%;box-shadow:0 0 24px 12px #fff}
+.scanFoot:before{left:18%}.scanFoot:after{right:18%}
+#scanLabel{position:absolute;bottom:3vh;left:0;right:0;color:#fff;text-shadow:0 1px 4px #333;font-size:12px}
+#scanProgress{position:absolute;bottom:1.5vh;left:12%;right:12%;height:5px;border-radius:8px;background:#ffffff55;overflow:hidden}
+#scanBar{height:100%;width:0;background:#08c65a;transition:width .15s}
+#calibrationText{position:absolute;top:18vh;left:8%;right:8%;font-size:12px;color:#fff;text-shadow:0 1px 4px #333;line-height:1.35}
+#calibrationScreen .eyebrow{display:none}
+#mainMenu{display:none}
 .menuButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
 .menuButtons button{min-height:62px;border:1px solid #70b4ff55;border-radius:15px;background:linear-gradient(135deg,#236dd9,#16428d);font-size:16px;color:white;cursor:pointer}
 .menuButtons button:active{transform:scale(.97)}
@@ -49,9 +60,11 @@ button{border:0;border-radius:9px;padding:10px 12px;font-weight:700;background:#
 <body><div id="app"><header class="top"><div><h1>STICKMAN · MOTION CAPTURE</h1><div class="sub">Калибровка тела · тренировочный противник</div></div><div id="fps">-- FPS</div></header>
 <div class="controls"><button id="start">Включить камеру</button><button id="scan" class="secondary" disabled>Сканировать тело</button><button id="stop" class="secondary" disabled>Остановить</button><button id="reset" class="secondary">Сбросить калибровку</button></div>
 <div id="stageWrap"><div id="stage"><div id="hint"></div><video id="cam" playsinline muted></video></div></div>
-<div id="calibrationScreen"><div class="panel"><div class="eyebrow">MOTION CAPTURE · CALIBRATION</div><h2>Встань в контур</h2><p id="calibrationText">Разреши доступ к камере. Поставь телефон так, чтобы всё тело было видно, и прими T-позу.</p>
-<svg class="poseGuide" viewBox="0 0 240 250" aria-label="Контур человека в T-позе"><g fill="none" stroke="#74c5ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="120" cy="36" r="17"/><path d="M120 55 V145 M38 86 H202 M120 145 L78 222 M120 145 L162 222 M38 86 L38 105 M202 86 L202 105"/></g><g fill="#74c5ff"><circle cx="38" cy="86" r="5"/><circle cx="202" cy="86" r="5"/><circle cx="78" cy="222" r="5"/><circle cx="162" cy="222" r="5"/></g></svg>
-<div class="eyebrow" id="scanLabel">ОЖИДАНИЕ КАМЕРЫ</div><div id="scanProgress"><div id="scanBar"></div></div></div></div>
+<div id="calibrationScreen"><div class="panel">
+<div class="scanTop"><div class="scanCheck">✓</div><div class="scanCheck">✓</div></div>
+<p id="calibrationText">Встань в полный рост перед камерой и прими T-позу.</p>
+<svg class="scanGuide" viewBox="0 0 300 620" aria-label="Силуэт человека в T-позе"><g><ellipse cx="150" cy="48" rx="29" ry="38"/><path d="M150 88 C145 118 142 143 142 166 C126 180 92 177 78 198 L20 335 M222 198 C208 177 174 180 158 166 C158 143 155 118 150 88 M78 198 L20 335 M222 198 L280 335 M20 335 L12 350 M280 335 L288 350 M78 198 C70 235 73 282 82 330 L90 430 L78 600 M222 198 C230 235 227 282 218 330 L210 430 L222 600 M90 430 C110 454 126 472 130 505 L122 600 M210 430 C190 454 174 472 170 505 L178 600"/></g></svg>
+<div class="scanFoot"></div><div id="scanLabel">ОЖИДАНИЕ КАМЕРЫ</div><div id="scanProgress"><div id="scanBar"></div></div></div></div>
 <div id="mainMenu"><div class="panel"><div class="eyebrow">STICKMAN MOTION</div><div id="menuAvatar" class="menuAvatar">🕴️</div><h2>Главное меню</h2><p>Выбери режим. Управление движениями работает через камеру. В этой версии пункты меню выбираются касанием экрана.</p><div class="menuButtons"><button data-mode="offline">Одиночная игра</button><button data-mode="online">Мультиплеер</button><button class="secondary" data-mode="character">Персонаж</button><button class="secondary" data-mode="settings">Настройки</button></div><div id="menuStatus">Калибровка завершена</div></div></div><div id="pauseMenu"><div class="pausePanel"><div class="eyebrow">ИГРА НА ПАУЗЕ</div><h2>Пауза</h2><p>Скрести руки крестом X перед грудью, чтобы снова открыть это меню.</p><div class="pauseButtons"><button id="resumeGame">Продолжить игру</button><button id="pauseSettings" class="secondary">Настройки</button><button id="restartGame" class="secondary">Перезапустить бой</button><button id="backToMenu" class="secondary">Главное меню</button></div><div id="pauseStatus"></div></div></div><div id="gameHud"><span>ОДИНОЧНАЯ ИГРА · ЛЁГКИЙ ПРОТИВНИК</span><span id="gestureHint">X руками — пауза</span></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
