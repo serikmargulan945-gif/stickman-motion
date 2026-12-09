@@ -26,23 +26,18 @@ body.game-active #stage canvas{display:block}
 #mainMenu.menu-visible{opacity:1}
 #hint{display:none}
 #calibrationScreen{position:fixed;inset:0;z-index:5;display:flex;align-items:stretch;justify-content:center;padding:0;background:transparent;text-align:center;color:#fff;pointer-events:none}
-#calibrationScreen .panel{position:relative;width:100%;height:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+#calibrationScreen .panel{position:relative;width:100%;height:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #mainMenu{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;padding:22px;background:radial-gradient(ellipse at 50% 35%,#17345acc,#050914f2 70%);text-align:center}
 #mainMenu .panel{width:min(560px,100%);padding:22px;border:1px solid #ffffff24;border-radius:24px;background:rgba(9,17,32,.82);backdrop-filter:blur(16px);box-shadow:0 20px 70px #0008}
 .eyebrow{font-size:11px;letter-spacing:.2em;color:#72b4ff;font-weight:800}
 #mainMenu h2{font-size:clamp(24px,5vw,38px);margin:8px 0;color:#fff}
 #mainMenu p{color:#b8c8e2;line-height:1.5;margin:8px auto 14px}
-.scanTop{width:94%;margin:8vh auto 0;padding:10px 12px;border:3px solid #e7ed25;border-radius:24px;display:flex;justify-content:space-around;align-items:center;background:#7778}
-.scanCheck{width:58px;height:58px;border-radius:50%;background:#08bd4d;display:grid;place-items:center;font-size:30px;font-weight:900;color:white;box-shadow:0 0 16px #00ff7770}
-.scanGuide{width:min(88vw,390px);height:57vh;max-height:570px;flex:0 1 auto;filter:drop-shadow(0 0 5px #fff)}
+.scanGuide{position:absolute;left:50%;top:50%;width:min(88vw,390px);height:57vh;max-height:570px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 5px #fff)}
 .scanGuide path,.scanGuide ellipse{fill:none;stroke:#f4f4f0;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
-.scanFoot{width:min(64vw,240px);height:70px;margin-bottom:9vh;position:relative;filter:drop-shadow(0 0 16px #fff)}
-.scanFoot:before,.scanFoot:after{content:"";position:absolute;bottom:0;width:44px;height:58px;background:#303238;border-radius:55% 45% 48% 52%;box-shadow:0 0 24px 12px #fff}
-.scanFoot:before{left:18%}.scanFoot:after{right:18%}
 #scanLabel{position:absolute;bottom:3vh;left:0;right:0;color:#fff;text-shadow:0 1px 4px #333;font-size:12px}
 #scanProgress{position:absolute;bottom:1.5vh;left:12%;right:12%;height:5px;border-radius:8px;background:#ffffff55;overflow:hidden}
 #scanBar{height:100%;width:0;background:#08c65a;transition:width .15s}
-#calibrationText{position:absolute;top:18vh;left:8%;right:8%;font-size:12px;color:#fff;text-shadow:0 1px 4px #333;line-height:1.35}
+#calibrationText{position:absolute;top:12vh;left:8%;right:8%;font-size:12px;color:#fff;text-shadow:0 1px 4px #333;line-height:1.35}
 #calibrationScreen .eyebrow{display:none}
 #mainMenu{display:none}
 .menuButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
@@ -67,10 +62,9 @@ body.game-active #stage canvas{display:block}
 <div class="controls"><button id="start">Включить камеру</button><button id="scan" class="secondary" disabled>Сканировать тело</button><button id="stop" class="secondary" disabled>Остановить</button><button id="reset" class="secondary">Сбросить калибровку</button></div>
 <div id="stageWrap"><div id="stage"><div id="hint"></div><video id="cam" playsinline muted></video></div></div>
 <div id="calibrationScreen"><div class="panel">
-<div class="scanTop"><div class="scanCheck">✓</div><div class="scanCheck">✓</div></div>
 <p id="calibrationText">Совмести своё тело с контуром на экране и прими T-позу.</p>
 <svg class="scanGuide" viewBox="0 0 300 620" aria-label="Пустой контур человека в T-позе"><path d="M150 18 C126 18 113 36 113 61 C113 83 124 99 139 106 L137 132 C134 148 119 158 99 164 L61 164 L19 164 C9 164 5 171 5 180 C5 189 11 195 21 195 L102 195 C117 195 126 203 130 220 L136 275 L127 337 L120 405 L116 482 L112 574 C111 591 119 601 132 601 C144 601 150 592 151 577 L155 486 L150 424 L150 424 L145 486 L149 577 C150 592 156 601 168 601 C181 601 189 591 188 574 L184 482 L180 405 L173 337 L164 275 L170 220 C174 203 183 195 198 195 L279 195 C289 195 295 189 295 180 C295 171 291 164 281 164 L239 164 L201 164 C181 158 166 148 163 132 L161 106 C176 99 187 83 187 61 C187 36 174 18 150 18 Z"/></svg>
-<div class="scanFoot"></div><div id="scanLabel">ОЖИДАНИЕ КАМЕРЫ</div><div id="scanProgress"><div id="scanBar"></div></div></div></div>
+<div id="scanLabel">ОЖИДАНИЕ КАМЕРЫ</div><div id="scanProgress"><div id="scanBar"></div></div></div></div>
 <div id="mainMenu"><div class="panel"><div class="eyebrow">STICKMAN MOTION</div><div id="menuAvatar" class="menuAvatar">🕴️</div><h2>Главное меню</h2><p>Выбери режим. Управление движениями работает через камеру. В этой версии пункты меню выбираются касанием экрана.</p><div class="menuButtons"><button data-mode="offline">Одиночная игра</button><button data-mode="online">Мультиплеер</button><button class="secondary" data-mode="character">Персонаж</button><button class="secondary" data-mode="settings">Настройки</button></div><div id="menuStatus">Калибровка завершена</div></div></div><div id="pauseMenu"><div class="pausePanel"><div class="eyebrow">ИГРА НА ПАУЗЕ</div><h2>Пауза</h2><p>Скрести руки крестом X перед грудью, чтобы снова открыть это меню.</p><div class="pauseButtons"><button id="resumeGame">Продолжить игру</button><button id="pauseSettings" class="secondary">Настройки</button><button id="restartGame" class="secondary">Перезапустить бой</button><button id="backToMenu" class="secondary">Главное меню</button></div><div id="pauseStatus"></div></div></div><div id="gameHud"><span>ОДИНОЧНАЯ ИГРА · ЛЁГКИЙ ПРОТИВНИК</span><span id="gestureHint">X руками — пауза</span></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
