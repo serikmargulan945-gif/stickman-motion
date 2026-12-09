@@ -97,9 +97,12 @@ function createEnemy(){
  const group=new THREE.Group();scene.add(group);
  const jm=new THREE.MeshStandardMaterial({color:0xffd8bd}),bm=new THREE.MeshStandardMaterial({color:0xff8b45});
  const ball=new THREE.Mesh(new THREE.SphereGeometry(.19,22,16),jm);group.add(ball);
- const parts={head:ball,segments:{}};
+ const torso=new THREE.Mesh(new THREE.SphereGeometry(1,22,18),bm);torso.scale.set(.27,.42,.15);group.add(torso);
+ const pelvis=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),bm);pelvis.scale.set(.23,.17,.15);group.add(pelvis);
+ const parts={head:ball,torso,pelvis,segments:{},joints:{}};
  const edges=[['neck','hip'],['neck','ls'],['ls','le'],['le','lw'],['neck','rs'],['rs','re'],['re','rw'],['hip','lh'],['lh','lk'],['lk','la'],['hip','rh'],['rh','rk'],['rk','ra']];
  for(const [a,b] of edges){const mesh=new THREE.Mesh(cylinder,bm);group.add(mesh);parts.segments[a+'_'+b]=mesh}
+ for(const name of ['neck','ls','le','lw','rs','re','rw','hip','lh','lk','la','rh','rk','ra']){const joint=new THREE.Mesh(new THREE.SphereGeometry(.085,14,12),jm);group.add(joint);parts.joints[name]=joint}
  group.userData.parts=parts;group.position.set(2.05,-.95,0);return group
 }
 function updateEnemy(now){
@@ -114,7 +117,8 @@ function updateEnemy(now){
  hip:[0,.82,0],lh:[-.18,.8,0],rh:[.18,.8,0],
  lk:[-.2,.42,0],rk:[.2,.42,0],la:[-.2,.05,0],ra:[.2,.05,0]};
  P.le[1]=1.02+guard*.12;P.re[1]=1.02+guard*.12;
- const parts=enemy.userData.parts;parts.head.position.set(...P.head);
+ const parts=enemy.userData.parts;parts.head.position.set(...P.head);parts.torso.position.set(0,1.1,0);parts.pelvis.position.set(...P.hip);
+ for(const [name,joint] of Object.entries(parts.joints))joint.position.set(...P[name]);
  for(const [a,b] of [['neck','hip'],['neck','ls'],['ls','le'],['le','lw'],['neck','rs'],['rs','re'],['re','rw'],['hip','lh'],['lh','lk'],['lk','la'],['hip','rh'],['rh','rk'],['rk','ra']]){
   const A=new THREE.Vector3(...P[a]),B=new THREE.Vector3(...P[b]),m=parts.segments[a+'_'+b];
   m.position.copy(A).add(B).multiplyScalar(.5);tmp.copy(B).sub(A);m.scale.set(1,tmp.length(),1);m.quaternion.setFromUnitVectors(up,tmp.normalize());
@@ -145,7 +149,8 @@ let scanHoldStart=0,scanDone=false;const scanBar=document.querySelector('#scanBa
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);resize();
 function worldPoint(p){if(document.body.classList.contains('menu-active')){const h=2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*8.2,w=h*camera.aspect;const sx=.04+(1-p.x)*.40,sy=.08+p.y*.82;return new THREE.Vector3((sx-.5)*w,1+(0.5-sy)*h,(-p.z||0)*.35)}const scale=calibration?.scale||4.2;return new THREE.Vector3((.5-p.x)*scale-1.15,(.9-p.y)*scale,(-p.z||0)*1.2)}
 function bone(b,a,c){b.mesh.position.copy(a).add(c).multiplyScalar(.5);tmp.copy(c).sub(a);const len=tmp.length();b.mesh.scale.set(1,len,1);b.mesh.quaternion.setFromUnitVectors(up,tmp.normalize())}
-function drawPose(lm){if(!lm)return;const pts=lm.map(worldPoint);for(let i=0;i<33;i++){const ok=lm[i]&&lm[i].visibility>.3;joints[i].visible=!!ok;if(ok)joints[i].position.copy(pts[i])}for(const b of bones){const ok=lm[b.a]&&lm[b.b]&&lm[b.a].visibility>.3&&lm[b.b].visibility>.3;b.mesh.visible=!!ok;if(ok)bone(b,pts[b.a],pts[b.b])}const core=[11,12,23,24].every(i=>lm[i]&&lm[i].visibility>.3);headMesh.visible=!!(lm[0]&&lm[0].visibility>.3);chestMesh.visible=core;pelvisMesh.visible=core;if(headMesh.visible){headMesh.position.copy(pts[0]);headMesh.position.y+=.12}if(core){const s=pts[11].clone().add(pts[12]).multiplyScalar(.5),hip=pts[23].clone().add(pts[24]).multiplyScalar(.5);chestMesh.position.copy(s).lerp(hip,.34);chestMesh.scale.set(Math.max(.16,s.distanceTo(pts[11])*.95),Math.max(.22,s.distanceTo(hip)*.34),.14);pelvisMesh.position.copy(s).lerp(hip,.88);pelvisMesh.scale.set(.22,.16,.14)}}
+const bodyJointIds=new Set([0,11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32]);
+function drawPose(lm){if(!lm)return;const pts=lm.map(worldPoint);for(let i=0;i<33;i++){const ok=bodyJointIds.has(i)&&lm[i]&&lm[i].visibility>.3;joints[i].visible=!!ok;if(ok)joints[i].position.copy(pts[i])}for(const b of bones){const ok=lm[b.a]&&lm[b.b]&&lm[b.a].visibility>.3&&lm[b.b].visibility>.3;b.mesh.visible=!!ok;if(ok)bone(b,pts[b.a],pts[b.b])}const core=[11,12,23,24].every(i=>lm[i]&&lm[i].visibility>.3);headMesh.visible=!!(lm[0]&&lm[0].visibility>.3);chestMesh.visible=core;pelvisMesh.visible=core;if(headMesh.visible){headMesh.position.copy(pts[0]);headMesh.position.y+=.12}if(core){const s=pts[11].clone().add(pts[12]).multiplyScalar(.5),hip=pts[23].clone().add(pts[24]).multiplyScalar(.5);chestMesh.position.copy(s).lerp(hip,.34);chestMesh.scale.set(Math.max(.16,s.distanceTo(pts[11])*.95),Math.max(.22,s.distanceTo(hip)*.34),.14);pelvisMesh.position.copy(s).lerp(hip,.88);pelvisMesh.scale.set(.22,.16,.14)}}
 function smoothPose(raw){
  if(!raw){smoothedLandmarks=null;return null;}
  if(!smoothedLandmarks){smoothedLandmarks=raw.map(p=>({...p}));return smoothedLandmarks;}
