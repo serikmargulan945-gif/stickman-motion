@@ -131,7 +131,7 @@ function updateEnemy(now){
 }
 const enemy=createEnemy();enemy.visible=false;let landmarker=null,stream=null,lastVideoTime=-1,frames=0,lastFps=0,latestLandmarks=null,smoothedLandmarks=null;
 let calibration=(()=>{try{return JSON.parse(localStorage.getItem('stickmanCalibration')||'null')}catch{return null}})();
-let gameActive=false,gamePaused=false,xGestureStart=0,xGestureLatched=false;
+let gameActive=false,gamePaused=false,xGestureStart=0,xGestureLatched=false,xGestureLostStart=0;
 const pauseMenu=document.querySelector('#pauseMenu'),gameHud=document.querySelector('#gameHud'),pauseStatus=document.querySelector('#pauseStatus');
 function openPause(){if(!gameActive||gamePaused)return;gamePaused=true;pauseMenu.style.display='flex';pauseStatus.textContent='Игра остановлена';}
 function closePause(){gamePaused=false;pauseMenu.style.display='none';xGestureStart=0;xGestureLatched=true;}
@@ -143,11 +143,29 @@ document.querySelector('#restartGame').addEventListener('click',()=>{enemy.posit
 document.querySelector('#backToMenu').addEventListener('click',()=>{gameActive=false;gamePaused=false;document.body.classList.remove('game-active');document.body.classList.add('menu-active');grid.visible=false;enemy.visible=false;video.classList.add('menu-preview');pauseMenu.style.display='none';gameHud.style.display='none';document.querySelector('#mainMenu').style.display='flex';document.querySelector('#mainMenu').classList.add('menu-visible');document.querySelector('#menuStatus').textContent='Возвращение в главное меню';});
 function detectPauseGesture(p,now){
  if(!gameActive||gamePaused||!p)return;
- const visible=i=>p[i]&&p[i].visibility>.65;
- if(![11,12,15,16,23,24].every(visible)){xGestureStart=0;return;}
- const wristsCrossed=(p[15].x-p[11].x)*(p[16].x-p[12].x)<0;
- const wristsAtChest=p[15].y>Math.min(p[11].y,p[12].y)-.12&&p[15].y<((p[23].y+p[24].y)/2)&&p[16].y>Math.min(p[11].y,p[12].y)-.12&&p[16].y<((p[23].y+p[24].y)/2);
- if(wristsCrossed&&wristsAtChest){if(!xGestureStart)xGestureStart=now;if(now-xGestureStart>1100&&!xGestureLatched){openPause();xGestureLatched=true;}}else{xGestureStart=0;xGestureLatched=false;}
+ const visible=i=>p[i]&&Number.isFinite(p[i].x)&&Number.isFinite(p[i].y)&&p[i].visibility>.38;
+ if(![11,12,13,14,15,16,23,24].every(visible)){xGestureStart=0;xGestureLostStart=0;return;}
+ const midX=(p[11].x+p[12].x)/2,midY=(p[11].y+p[12].y)/2;
+ const shoulderSpan=Math.abs(p[12].x-p[11].x);
+ if(shoulderSpan<.045){xGestureStart=0;return;}
+ // Use the shoulder direction so the gesture works with mirrored or unmirrored cameras.
+ const shoulderDir=p[12].x-p[11].x;
+ const leftAcross=(p[15].x-midX)*shoulderDir>0;
+ const rightAcross=(p[16].x-midX)*shoulderDir<0;
+ const wristsClose=Math.abs(p[15].x-p[16].x)<shoulderSpan*1.05;
+ const chestTop=midY-.02, chestBottom=(p[23].y+p[24].y)/2-.015;
+ const wristsAtChest=[15,16].every(i=>p[i].y>chestTop&&p[i].y<chestBottom);
+ const elbowsNearChest=[13,14].every(i=>p[i].y>midY-.12&&p[i].y<chestBottom+.12);
+ const crossed=leftAcross&&rightAcross&&wristsClose&&wristsAtChest&&elbowsNearChest;
+ if(crossed){
+  xGestureLostStart=0;
+  if(!xGestureStart)xGestureStart=now;
+  if(now-xGestureStart>750&&!xGestureLatched){openPause();xGestureLatched=true;}
+ }else{
+  xGestureStart=0;
+  if(xGestureLatched){if(!xGestureLostStart)xGestureLostStart=now;if(now-xGestureLostStart>350){xGestureLatched=false;xGestureLostStart=0;}}
+  else{xGestureLostStart=0;}
+ }
 }
 
 let scanHoldStart=0,scanDone=false;const scanBar=document.querySelector('#scanBar'),scanLabel=document.querySelector('#scanLabel');
