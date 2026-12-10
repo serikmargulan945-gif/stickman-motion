@@ -90,7 +90,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import {PoseLandmarker,HandLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const stage=document.querySelector('#stage'),video=document.querySelector('#cam'),status=document.querySelector('#status'),fpsEl=document.querySelector('#fps'),scanBtn=document.querySelector('#scan'),handOverlay=document.querySelector('#handOverlay'),handCtx=handOverlay.getContext('2d');
 const scene=new THREE.Scene();scene.background=null;
-const camera=new THREE.PerspectiveCamera(42,16/9,.1,100);camera.position.set(0,1.35,8.2);camera.lookAt(0,1,0);
+const camera=new THREE.PerspectiveCamera(42,16/9,.1,100);camera.position.set(0,1.35,8.2);camera.lookAt(0,1,0);scene.add(camera);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setClearColor(0x000000,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));stage.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff,0x304060,2));const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(3,5,5);scene.add(key);
 const grid=new THREE.GridHelper(13,26,0x315078,0x1a2a42);grid.position.y=-.08;scene.add(grid);grid.visible=false;
@@ -356,7 +356,73 @@ function drawHands(hands){
  const edges=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[17,0]];
  for(const hand of hands){const xy=hand.map(p=>({x:w-(p.x*dw+ox),y:p.y*dh+oy}));handCtx.lineWidth=3;handCtx.strokeStyle='#65e5ff';handCtx.fillStyle='#f5fbff';for(const [a,b] of edges){handCtx.beginPath();handCtx.moveTo(xy[a].x,xy[a].y);handCtx.lineTo(xy[b].x,xy[b].y);handCtx.stroke()}for(let i=0;i<xy.length;i++){handCtx.beginPath();handCtx.arc(xy[i].x,xy[i].y,[4,8,12,16,20].includes(i)?5:3,0,Math.PI*2);handCtx.fill()}}
 }
-function loop(){if(!stream)return;if(video.currentTime!==lastVideoTime&&landmarker){lastVideoTime=video.currentTime;const r=landmarker.detectForVideo(video,performance.now());if(handLandmarker&&video.currentTime!==lastHandVideoTime){lastHandVideoTime=video.currentTime;const hr=handLandmarker.detectForVideo(video,performance.now());lastHands=smoothHandLandmarks(hr.landmarks||[])}const rawLandmarks=r.landmarks?.[0]||null;drawPoseSkeleton2D(rawLandmarks);drawHands(lastHands);latestLandmarks=rawLandmarks?smoothPose(rawLandmarks):null;if(latestLandmarks){updateTrackingStatus(rawLandmarks);if(!gamePaused)drawPose(latestLandmarks);if(gameActive){updatePlayerMovement(latestLandmarks,performance.now());updateFirstPersonArms(latestLandmarks,lastHands);detectPunches(latestLandmarks,performance.now());}if(!gameActive)checkMenuBodyTouch(rawLandmarks,performance.now());detectPauseGesture(rawLandmarks,performance.now());if(!scanDone){const p=latestLandmarks,ok=i=>p[i]&&p[i].visibility>.55;const bodyVisible=[0,11,12,13,14,15,16,23,24].every(ok);const shoulderWidth=Math.abs(p[11].x-p[12].x),wristSpan=Math.abs(p[15].x-p[16].x);const ready=bodyVisible&&Math.abs((p[11].y+p[12].y)/2-(p[15].y+p[16].y)/2)<.30&&Math.abs(p[15].y-p[16].y)<.30&&wristSpan>shoulderWidth*1.05;if(ready){if(!scanHoldStart)scanHoldStart=performance.now();const progress=Math.min(1,(performance.now()-scanHoldStart)/1800);scanBar.style.width=(progress*100)+'%';scanLabel.textContent='СКАНИРОВАНИЕ '+Math.round(progress*100)+'%';if(progress>=1)scanBody()}else{scanHoldStart=0;scanBar.style.width='0%';scanLabel.textContent=bodyVisible?'ПОКАЖИ ОБЕ РУКИ':'ПОКАЖИ ГОЛОВУ, ТОРС И РУКИ'}}}else{hidePlayerPose();if(gameActive)updateFirstPersonArms(null,lastHands);smoothedLandmarks=null;updateTrackingStatus(null);if(!scanDone)scanLabel.textContent='КАМЕРА ИЩЕТ ЧЕЛОВЕКА';}}const now=performance.now();frames++;if(now-lastFps>1000){if(fpsEl)fpsEl.textContent=frames+' FPS';frames=0;lastFps=now}if(gameActive){updateEnemy(now);}if(gameActive||document.body.classList.contains('menu-active'))renderer.render(scene,camera);requestAnimationFrame(loop)}
+let loopErrorShown=false,poseFrameCount=0,handFrameCount=0;
+function loop(){
+ requestAnimationFrame(loop);
+ if(!stream)return;
+ try{
+  if(video.readyState>=2&&video.currentTime!==lastVideoTime&&landmarker){
+   lastVideoTime=video.currentTime;
+   const stamp=performance.now();
+   const r=landmarker.detectForVideo(video,stamp);
+   if(handLandmarker&&video.currentTime!==lastHandVideoTime){
+    lastHandVideoTime=video.currentTime;
+    const hr=handLandmarker.detectForVideo(video,stamp);
+    lastHands=smoothHandLandmarks(hr.landmarks||[]);
+    handFrameCount++;
+   }
+   poseFrameCount++;
+   const rawLandmarks=r.landmarks?.[0]||null;
+   drawPoseSkeleton2D(rawLandmarks);
+   drawHands(lastHands);
+   latestLandmarks=rawLandmarks?smoothPose(rawLandmarks):null;
+   if(latestLandmarks){
+    updateTrackingStatus(rawLandmarks);
+    if(!gamePaused)drawPose(latestLandmarks);
+    if(gameActive){
+     updatePlayerMovement(latestLandmarks,stamp);
+     updateFirstPersonArms(latestLandmarks,lastHands);
+     detectPunches(latestLandmarks,stamp);
+    }
+    if(!gameActive)checkMenuBodyTouch(rawLandmarks,stamp);
+    detectPauseGesture(rawLandmarks,stamp);
+    if(!scanDone){
+     const p=latestLandmarks,ok=i=>p[i]&&p[i].visibility>.55;
+     const bodyVisible=[0,11,12,13,14,15,16,23,24].every(ok);
+     const shoulderWidth=Math.abs(p[11].x-p[12].x),wristSpan=Math.abs(p[15].x-p[16].x);
+     const ready=bodyVisible&&Math.abs((p[11].y+p[12].y)/2-(p[15].y+p[16].y)/2)<.30&&Math.abs(p[15].y-p[16].y)<.30&&wristSpan>shoulderWidth*1.05;
+     if(ready){
+      if(!scanHoldStart)scanHoldStart=stamp;
+      const progress=Math.min(1,(stamp-scanHoldStart)/1800);
+      scanBar.style.width=(progress*100)+'%';scanLabel.textContent='СКАНИРОВАНИЕ '+Math.round(progress*100)+'%';
+      if(progress>=1)scanBody();
+     }else{
+      scanHoldStart=0;scanBar.style.width='0%';
+      scanLabel.textContent=bodyVisible?'ПОКАЖИ ОБЕ РУКИ':'ПОКАЖИ ГОЛОВУ, ТОРС И РУКИ';
+     }
+    }
+   }else{
+    hidePlayerPose();
+    if(gameActive)updateFirstPersonArms(null,lastHands);
+    smoothedLandmarks=null;updateTrackingStatus(null);
+    if(!scanDone)scanLabel.textContent='КАМЕРА ИЩЕТ ЧЕЛОВЕКА';
+   }
+  }
+  const now=performance.now();frames++;
+  if(now-lastFps>1000){
+   if(fpsEl)fpsEl.textContent=frames+' FPS · P:'+poseFrameCount+' H:'+handFrameCount;
+   frames=0;lastFps=now;
+  }
+  if(gameActive)updateEnemy(now);
+  if(gameActive||document.body.classList.contains('menu-active'))renderer.render(scene,camera);
+  loopErrorShown=false;
+ }catch(error){
+  console.error('Motion loop error:',error);
+  const gameStatus=document.querySelector('#combatTracking');
+  if(gameStatus&&!loopErrorShown)gameStatus.textContent='ОШИБКА ОБРАБОТКИ · '+(error?.message||'смотри консоль');
+  loopErrorShown=true;
+ }
+}
 renderer.setAnimationLoop(null);
 // Camera starts automatically; the browser still asks the player to grant permission.
 start();
