@@ -93,7 +93,7 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x304060,2));const key=new THREE.Di
 const grid=new THREE.GridHelper(13,26,0x315078,0x1a2a42);grid.position.y=-1.1;scene.add(grid);grid.visible=false;
 const playerMat=new THREE.MeshStandardMaterial({color:0x42a5ff,roughness:.45,metalness:.15}),playerJoint=new THREE.MeshStandardMaterial({color:0xeaf4ff});
 const enemyMat=new THREE.MeshStandardMaterial({color:0xff8b45,roughness:.5}),enemyJoint=new THREE.MeshStandardMaterial({color:0xffd8bd});
-const sphere=new THREE.SphereGeometry(.105,20,16),cylinder=new THREE.CylinderGeometry(.075,.095,1,14),up=new THREE.Vector3(0,1,0),tmp=new THREE.Vector3();
+const sphere=new THREE.SphereGeometry(.125,20,16),cylinder=new THREE.CylinderGeometry(.12,.135,1,16),up=new THREE.Vector3(0,1,0),tmp=new THREE.Vector3();
 const headMesh=new THREE.Mesh(new THREE.SphereGeometry(.19,24,18),new THREE.MeshStandardMaterial({color:0xeaf4ff}));scene.add(headMesh);
 const chestMesh=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),new THREE.MeshStandardMaterial({color:0x2878c9}));scene.add(chestMesh);
 const pelvisMesh=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),new THREE.MeshStandardMaterial({color:0x245b91}));scene.add(pelvisMesh);
@@ -141,7 +141,7 @@ function fpBall(radius,mat){const m=new THREE.Mesh(new THREE.SphereGeometry(radi
 function fpBone(mat,r){const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.78,r,1,12),mat);fpGroup.add(m);return m}
 const fpArms=[fpBone(fpSleeve,.105),fpBone(fpSkin,.075),fpBone(fpSleeve,.105),fpBone(fpSkin,.075)];
 const fpPalms=[fpBall(.105,fpSkin),fpBall(.105,fpSkin)];
-const fpFingers=Array.from({length:10},()=>fpBone(fpSkin,.022));
+const fpFingers=Array.from({length:40},()=>fpBone(fpSkin,.022));
 function fpPoint(p){return new THREE.Vector3((.5-p.x)*1.9,(.48-p.y)*1.55-.25,-1.05-Math.max(-.25,Math.min(.25,(p.z||0)*.5)));}
 function placeFpBone(mesh,a,b){mesh.position.copy(a).add(b).multiplyScalar(.5);tmp.copy(b).sub(a);mesh.scale.set(1,tmp.length(),1);mesh.quaternion.setFromUnitVectors(up,tmp.normalize());}
 function updateFirstPersonArms(pose,hands){
@@ -156,11 +156,15 @@ function updateFirstPersonArms(pose,hands){
   shoulder.x+=side===0?-.12:.12;shoulder.y-=.18;elbow.y-=.12;wrist.y-=.12;
   placeFpBone(arm[0],shoulder,elbow);placeFpBone(arm[1],elbow,wrist);palm.position.copy(wrist);
   const hand=(hands||[]).find(h=>h[0]&&Math.abs(h[0].x-pose[wi].x)<.22&&Math.abs(h[0].y-pose[wi].y)<.25);
+  const chains=[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
   for(let f=0;f<5;f++){
-   const tip=[4,8,12,16,20][f],base=[1,5,9,13,17][f];
-   if(hand&&hand[tip]&&hand[base])placeFpBone(fingers[f],fpPoint(hand[base]),fpPoint(hand[tip]));
-   else{const spread=(f-2)*.045;placeFpBone(fingers[f],wrist.clone().add(new THREE.Vector3(spread*.55,.015,-.015)),wrist.clone().add(new THREE.Vector3(spread,-.10,-.04)));}
-   fingers[f].visible=true;
+   const chain=chains[f],spread=(f-2)*.045;
+   for(let segment=0;segment<4;segment++){
+    const mesh=fingers[f*4+segment];
+    if(hand&&hand[chain[segment]]&&hand[chain[segment+1]])placeFpBone(mesh,fpPoint(hand[chain[segment]]),fpPoint(hand[chain[segment+1]]));
+    else{const y1=.015-segment*.022,y2=y1-.022;placeFpBone(mesh,wrist.clone().add(new THREE.Vector3(spread*(.35+segment*.16),y1,-.015)),wrist.clone().add(new THREE.Vector3(spread*(.5+segment*.16),y2,-.04)));}
+    mesh.visible=true;
+   }
   }
  }
 }
@@ -231,7 +235,7 @@ function smoothHandLandmarks(rawHands){
   if(!smoothedHands[h]||smoothedHands[h].length!==rawHands[h].length){smoothedHands[h]=rawHands[h].map(p=>({...p}));continue;}
   for(let i=0;i<rawHands[h].length;i++){
    const a=smoothedHands[h][i],b=rawHands[h][i],movement=Math.hypot(b.x-a.x,b.y-a.y);
-   const alpha=movement>.045?.86:movement>.018?.64:.38;
+   const alpha=movement>.05?.84:movement>.02?.48:.2;
    a.x+=(b.x-a.x)*alpha;a.y+=(b.y-a.y)*alpha;a.z+=(b.z-a.z)*alpha;
   }
  }
