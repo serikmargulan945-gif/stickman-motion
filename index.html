@@ -154,6 +154,8 @@ function fpBall(radius,mat){const m=new THREE.Mesh(new THREE.SphereGeometry(radi
 function fpBone(mat,r){const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.78,r,1,12),mat);fpGroup.add(m);return m}
 const fpArms=[fpBone(fpSleeve,.105),fpBone(fpSkin,.075),fpBone(fpSleeve,.105),fpBone(fpSkin,.075)];
 const fpPalms=[fpBall(.105,fpSkin),fpBall(.105,fpSkin)];
+const fpGloveMat=new THREE.MeshStandardMaterial({color:0xc83f58,roughness:.42,metalness:.04});
+const fpGloves=[fpBall(.15,fpGloveMat),fpBall(.15,fpGloveMat)];
 const fpFingers=Array.from({length:40},()=>fpBone(fpSkin,.022));
 function fpPoint(p){return new THREE.Vector3((.5-p.x)*1.9,(.48-p.y)*1.55-.25,-1.05-Math.max(-.25,Math.min(.25,(p.z||0)*.5)));}
 function placeFpBone(mesh,a,b){mesh.position.copy(a).add(b).multiplyScalar(.5);tmp.copy(b).sub(a);mesh.scale.set(1,tmp.length(),1);mesh.quaternion.setFromUnitVectors(up,tmp.normalize());}
@@ -174,17 +176,15 @@ function updateFirstPersonArms(pose,hands){
    elbow=new THREE.Vector3(sign*.62,-.42,-.9);
    wrist=new THREE.Vector3(sign*.68,-.68,-1.02);
   }
-  arm.forEach(m=>m.visible=true);palm.visible=true;
+  arm.forEach(m=>m.visible=true);palm.visible=false;
   placeFpBone(arm[0],shoulder,elbow);placeFpBone(arm[1],elbow,wrist);palm.position.copy(wrist);
+  const glove=fpGloves[side];glove.visible=true;glove.position.copy(wrist).add(new THREE.Vector3(0,-.015,-.105));glove.scale.set(1.08,.94,1.25);
   const hand=valid(wi)?(hands||[]).find(h=>h[0]&&Math.abs(h[0].x-pose[wi].x)<.22&&Math.abs(h[0].y-pose[wi].y)<.25):null;
   const chains=[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
   for(let f=0;f<5;f++){
    const chain=chains[f],spread=(f-2)*.045;
    for(let segment=0;segment<4;segment++){
-    const mesh=fingers[f*4+segment];
-    if(hand&&hand[chain[segment]]&&hand[chain[segment+1]])placeFpBone(mesh,fpPoint(hand[chain[segment]]),fpPoint(hand[chain[segment+1]]));
-    else{const y1=.015-segment*.022,y2=y1-.022;placeFpBone(mesh,wrist.clone().add(new THREE.Vector3(spread*(.35+segment*.16),y1,-.015)),wrist.clone().add(new THREE.Vector3(spread*(.5+segment*.16),y2,-.04)));}
-    mesh.visible=true;
+    const mesh=fingers[f*4+segment];mesh.visible=false;
    }
   }
  }
@@ -195,7 +195,7 @@ let gameActive=false,gamePaused=false,xGestureStart=0,xGestureLatched=false,xGes
 const pauseMenu=document.querySelector('#pauseMenu'),gameHud=document.querySelector('#gameHud'),pauseStatus=document.querySelector('#pauseStatus');
 function openPause(){if(!gameActive||gamePaused)return;gamePaused=true;pauseMenu.style.display='flex';pauseStatus.textContent='Игра остановлена';}
 function closePause(){gamePaused=false;pauseMenu.style.display='none';xGestureStart=0;xGestureLatched=true;}
-let lastMoveAt=0,playerLeanX=0,playerLeanZ=0;
+let lastMoveAt=0,playerLeanX=0,playerLeanZ=0,baseHipY=null,playerSquat=0;
 let hitCount=0,opponentHealth=100,lastPunchAt=[0,0],previousWrists=[null,null];
 function resetCombat(){hitCount=0;opponentHealth=100;lastPunchAt=[0,0];previousWrists=[null,null];document.querySelector('#hitCount').textContent='0';document.querySelector('#opponentHealthFill').style.width='100%';document.querySelector('#gestureHint').textContent='Удары вперёд · X руками — пауза';}
 function detectPunches(pose,now){
@@ -216,17 +216,23 @@ function updatePlayerMovement(pose,now){
  const ok=i=>pose[i]&&(pose[i].visibility??0)>.45;
  if(![11,12,23,24].every(ok))return;
  const shoulderX=(pose[11].x+pose[12].x)/2,hipX=(pose[23].x+pose[24].x)/2;
+ const shoulderY=(pose[11].y+pose[12].y)/2,hipY=(pose[23].y+pose[24].y)/2;
  const shoulderZ=((pose[11].z||0)+(pose[12].z||0))/2,hipZ=((pose[23].z||0)+(pose[24].z||0))/2;
  const dx=THREE.MathUtils.clamp((shoulderX-hipX)*3.4,-1,1);
- const dy=THREE.MathUtils.clamp((hipZ-shoulderZ)*5.0,-1,1);
- playerLeanX+=(dx-playerLeanX)*.16;playerLeanZ+=(dy-playerLeanZ)*.16;
+ const dz=THREE.MathUtils.clamp((hipZ-shoulderZ)*5.0,-1,1);
+ playerLeanX+=(dx-playerLeanX)*.16;playerLeanZ+=(dz-playerLeanZ)*.16;
+ if(baseHipY===null)baseHipY=hipY;
+ const squat=THREE.MathUtils.clamp((hipY-baseHipY)*2.8,0,1);
+ playerSquat+=(squat-playerSquat)*.18;
  const dt=lastMoveAt?Math.min(.05,(now-lastMoveAt)/1000):.016;lastMoveAt=now;
  const dead=.13,side=Math.abs(playerLeanX)<dead?0:playerLeanX-Math.sign(playerLeanX)*dead,forward=Math.abs(playerLeanZ)<dead?0:playerLeanZ-Math.sign(playerLeanZ)*dead;
- const speed=1.25;
- avatarRoot.position.x=THREE.MathUtils.clamp(avatarRoot.position.x+side*speed*dt,-2.4,2.4);
- avatarRoot.position.z=THREE.MathUtils.clamp(avatarRoot.position.z-forward*speed*dt,-2.6,1.4);
+ const speed=1.35;
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x+side*speed*dt,-.85,.85);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z-forward*speed*dt,-.55,.4);
+ camera.position.y=1.55-playerSquat*.42;
+ camera.lookAt(camera.position.x*.5,camera.position.y-.07,camera.position.z-3.45);
 }
-function startGame(){gameActive=true;gamePaused=false;lastMoveAt=0;playerLeanX=0;playerLeanZ=0;avatarRoot.visible=false;avatarRoot.position.set(0,0,0);fpGroup.visible=true;document.body.classList.remove('menu-active');document.body.classList.add('game-active');scene.background=new THREE.Color(0x080d18);arena.visible=true;grid.visible=true;enemy.visible=true;enemy.userData.hitUntil=0;video.classList.add('menu-preview');document.querySelector('#mainMenu').style.display='none';document.querySelector('#calibrationScreen').style.display='none';pauseMenu.style.display='none';gameHud.style.display='flex';camera.position.set(0,1.55,0);camera.lookAt(0,1.48,-3.45);resetCombat();updateEnemy(performance.now());document.querySelector('#menuStatus').textContent='Тренировка боя · вид от первого лица';}
+function startGame(){gameActive=true;gamePaused=false;lastMoveAt=0;playerLeanX=0;playerLeanZ=0;baseHipY=latestLandmarks?((latestLandmarks[23].y+latestLandmarks[24].y)/2):null;playerSquat=0;camera.position.set(0,1.55,0);avatarRoot.visible=false;avatarRoot.position.set(0,0,0);fpGroup.visible=true;document.body.classList.remove('menu-active');document.body.classList.add('game-active');scene.background=new THREE.Color(0x080d18);arena.visible=true;grid.visible=true;enemy.visible=true;enemy.userData.hitUntil=0;video.classList.add('menu-preview');document.querySelector('#mainMenu').style.display='none';document.querySelector('#calibrationScreen').style.display='none';pauseMenu.style.display='none';gameHud.style.display='flex';camera.position.set(0,1.55,0);camera.lookAt(0,1.48,-3.45);resetCombat();updateEnemy(performance.now());document.querySelector('#menuStatus').textContent='Тренировка боя · вид от первого лица';}
 document.querySelectorAll('#mainMenu [data-mode]').forEach(btn=>btn.addEventListener('click',()=>{const mode=btn.dataset.mode;if(mode==='offline'){startGame();return;}const labels={online:'Мультиплеер появится в следующей версии.',character:'Выбор персонажа пока разрабатывается.',settings:'Настройки пока разрабатываются.'};document.querySelector('#menuStatus').textContent=labels[mode]||'Скоро будет доступно.';}));
 document.querySelector('#resumeGame').addEventListener('click',closePause);
 document.querySelector('#pauseSettings').addEventListener('click',()=>pauseStatus.textContent='Настройки добавим следующим этапом.');
