@@ -157,36 +157,44 @@ const fpPalms=[fpBall(.105,fpSkin),fpBall(.105,fpSkin)];
 const fpGloveMat=new THREE.MeshStandardMaterial({color:0xc83f58,roughness:.42,metalness:.04});
 const fpGloves=[fpBall(.15,fpGloveMat),fpBall(.15,fpGloveMat)];
 const fpFingers=Array.from({length:40},()=>fpBone(fpSkin,.022));
-function fpPoint(p){return new THREE.Vector3((.5-p.x)*1.9,(.48-p.y)*1.55-.25,-1.05-Math.max(-.25,Math.min(.25,(p.z||0)*.5)));}
+function fpPoint(p,side){
+ // Convert mirrored camera landmarks into a stable, visible first-person screen space.
+ const sign=side===0?-1:1;
+ const x=THREE.MathUtils.clamp((.5-p.x)*1.22,-.58,.58);
+ const y=THREE.MathUtils.clamp((.42-p.y)*1.05,-.58,.22);
+ const z=THREE.MathUtils.clamp(-.92-(p.z||0)*.18,-1.18,-.78);
+ return new THREE.Vector3(x,y,z);
+}
 function placeFpBone(mesh,a,b){mesh.position.copy(a).add(b).multiplyScalar(.5);tmp.copy(b).sub(a);mesh.scale.set(1,tmp.length(),1);mesh.quaternion.setFromUnitVectors(up,tmp.normalize());}
 function updateFirstPersonArms(pose,hands){
- if(!gameActive){fpGroup.visible=false;return;}fpGroup.visible=true;
+ if(!gameActive){fpGroup.visible=false;return;}
+ fpGroup.visible=true;
  for(let side=0;side<2;side++){
   const si=side===0?11:12,ei=side===0?13:14,wi=side===0?15:16;
   const valid=i=>pose&&pose[i]&&(pose[i].visibility??0)>.25;
-  const arm=fpArms.slice(side*2,side*2+2),palm=fpPalms[side],fingers=fpFingers.slice(side*5,side*5+5);
-  let shoulder,elbow,wrist;
+  const arm=fpArms.slice(side*2,side*2+2),palm=fpPalms[side];
+  const sign=side===0?-1:1;
+  let shoulder=new THREE.Vector3(sign*.49,-.25,-.76);
+  let elbow=new THREE.Vector3(sign*.57,-.43,-.88);
+  let wrist=new THREE.Vector3(sign*.62,-.59,-.98);
   if(valid(si)&&valid(ei)&&valid(wi)){
-   shoulder=fpPoint(pose[si]);elbow=fpPoint(pose[ei]);wrist=fpPoint(pose[wi]);
-   shoulder.x+=side===0?-.12:.12;shoulder.y-=.18;elbow.y-=.12;wrist.y-=.12;
-  }else{
-   // Keep both hands visible while tracking reacquires the player.
-   const sign=side===0?-1:1;
-   shoulder=new THREE.Vector3(sign*.48,-.18,-.72);
-   elbow=new THREE.Vector3(sign*.62,-.42,-.9);
-   wrist=new THREE.Vector3(sign*.68,-.68,-1.02);
+   const trackedShoulder=fpPoint(pose[si],side);
+   const trackedElbow=fpPoint(pose[ei],side);
+   const trackedWrist=fpPoint(pose[wi],side);
+   shoulder.lerp(trackedShoulder,.48);
+   elbow.lerp(trackedElbow,.72);
+   wrist.lerp(trackedWrist,.88);
   }
-  arm.forEach(m=>m.visible=true);palm.visible=false;
-  placeFpBone(arm[0],shoulder,elbow);placeFpBone(arm[1],elbow,wrist);palm.position.copy(wrist);
-  const glove=fpGloves[side];glove.visible=true;glove.position.copy(wrist).add(new THREE.Vector3(0,-.015,-.105));glove.scale.set(1.08,.94,1.25);
-  const hand=valid(wi)?(hands||[]).find(h=>h[0]&&Math.abs(h[0].x-pose[wi].x)<.22&&Math.abs(h[0].y-pose[wi].y)<.25):null;
-  const chains=[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
-  for(let f=0;f<5;f++){
-   const chain=chains[f],spread=(f-2)*.045;
-   for(let segment=0;segment<4;segment++){
-    const mesh=fingers[f*4+segment];mesh.visible=false;
-   }
-  }
+  arm.forEach(m=>m.visible=true);
+  placeFpBone(arm[0],shoulder,elbow);
+  placeFpBone(arm[1],elbow,wrist);
+  palm.visible=false;
+  const glove=fpGloves[side];
+  glove.visible=true;
+  glove.position.copy(wrist).add(new THREE.Vector3(0,-.005,-.10));
+  glove.scale.set(1.12,1.02,1.18);
+  // Keep unused finger segments hidden until detailed hand posing is implemented.
+  for(let f=0;f<5;f++)for(let segment=0;segment<4;segment++)fpFingers[side*20+f*4+segment].visible=false;
  }
 }
 let landmarker=null,stream=null,lastVideoTime=-1,frames=0,lastFps=0,latestLandmarks=null,smoothedLandmarks=null;
