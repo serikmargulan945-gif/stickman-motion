@@ -19,6 +19,9 @@ button{border:0;border-radius:9px;padding:10px 12px;font-weight:700;background:#
 #cam{inset:0;width:100%;height:100%;max-height:none;object-fit:cover;border:0;border-radius:0;transform:scaleX(-1);z-index:0}
 #stage canvas{position:absolute;inset:0;z-index:1;pointer-events:none;display:none}#stage #handOverlay{display:block;z-index:3;width:100%;height:100%;pointer-events:none}body.menu-active #stage #handOverlay{display:none}
 body.game-active #stage canvas,body.menu-active #stage canvas{display:block}
+body.game-active #stage #handOverlay{display:none!important}
+body.game-active #cam.menu-preview{position:fixed;inset:12px 12px auto auto;width:clamp(92px,22vw,132px);height:clamp(126px,27vw,176px);max-height:none;object-fit:cover;border:2px solid #70b4ff;border-radius:14px;z-index:7}
+
 #cam.menu-preview{position:fixed;inset:12px 12px auto auto;width:104px;height:150px;max-height:none;object-fit:cover;border:2px solid #70b4ff;border-radius:14px;z-index:7;box-shadow:0 8px 28px #0009;transition:all .65s ease}
 #calibrationScreen{opacity:1;transform:scale(1);transition:opacity .55s ease,transform .55s ease}
 #calibrationScreen.scanned{opacity:0;transform:scale(.92)}
@@ -129,18 +132,50 @@ function updateEnemy(now){
   m.position.copy(A).add(B).multiplyScalar(.5);tmp.copy(B).sub(A);m.scale.set(1,tmp.length(),1);m.quaternion.setFromUnitVectors(up,tmp.normalize());
  }
 }
-const enemy=createEnemy();enemy.visible=false;let landmarker=null,stream=null,lastVideoTime=-1,frames=0,lastFps=0,latestLandmarks=null,smoothedLandmarks=null;
+const enemy=createEnemy();enemy.visible=false;
+// Camera-space 3D arms for the first-person game view.
+const fpGroup=new THREE.Group();camera.add(fpGroup);fpGroup.visible=false;
+const fpSkin=new THREE.MeshStandardMaterial({color:0xd6a98c,roughness:.68});
+const fpSleeve=new THREE.MeshStandardMaterial({color:0x2878c9,roughness:.52});
+function fpBall(radius,mat){const m=new THREE.Mesh(new THREE.SphereGeometry(radius,14,12),mat);fpGroup.add(m);return m}
+function fpBone(mat,r){const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.78,r,1,12),mat);fpGroup.add(m);return m}
+const fpArms=[fpBone(fpSleeve,.105),fpBone(fpSkin,.075),fpBone(fpSleeve,.105),fpBone(fpSkin,.075)];
+const fpPalms=[fpBall(.105,fpSkin),fpBall(.105,fpSkin)];
+const fpFingers=Array.from({length:10},()=>fpBone(fpSkin,.022));
+function fpPoint(p){return new THREE.Vector3((.5-p.x)*1.9,(.48-p.y)*1.55-.25,-1.05-Math.max(-.25,Math.min(.25,(p.z||0)*.5)));}
+function placeFpBone(mesh,a,b){mesh.position.copy(a).add(b).multiplyScalar(.5);tmp.copy(b).sub(a);mesh.scale.set(1,tmp.length(),1);mesh.quaternion.setFromUnitVectors(up,tmp.normalize());}
+function updateFirstPersonArms(pose,hands){
+ if(!gameActive||!pose){fpGroup.visible=false;return;}fpGroup.visible=true;
+ for(let side=0;side<2;side++){
+  const si=side===0?11:12,ei=side===0?13:14,wi=side===0?15:16;
+  const valid=i=>pose[i]&&(pose[i].visibility??0)>.35;
+  const arm=fpArms.slice(side*2,side*2+2),palm=fpPalms[side],fingers=fpFingers.slice(side*5,side*5+5);
+  if(!valid(si)||!valid(ei)||!valid(wi)){arm.forEach(m=>m.visible=false);palm.visible=false;fingers.forEach(m=>m.visible=false);continue;}
+  arm.forEach(m=>m.visible=true);palm.visible=true;
+  const shoulder=fpPoint(pose[si]),elbow=fpPoint(pose[ei]),wrist=fpPoint(pose[wi]);
+  shoulder.x+=side===0?-.12:.12;shoulder.y-=.18;elbow.y-=.12;wrist.y-=.12;
+  placeFpBone(arm[0],shoulder,elbow);placeFpBone(arm[1],elbow,wrist);palm.position.copy(wrist);
+  const hand=(hands||[]).find(h=>h[0]&&Math.abs(h[0].x-pose[wi].x)<.22&&Math.abs(h[0].y-pose[wi].y)<.25);
+  for(let f=0;f<5;f++){
+   const tip=[4,8,12,16,20][f],base=[1,5,9,13,17][f];
+   if(hand&&hand[tip]&&hand[base])placeFpBone(fingers[f],fpPoint(hand[base]),fpPoint(hand[tip]));
+   else{const spread=(f-2)*.045;placeFpBone(fingers[f],wrist.clone().add(new THREE.Vector3(spread*.55,.015,-.015)),wrist.clone().add(new THREE.Vector3(spread,-.10,-.04)));}
+   fingers[f].visible=true;
+  }
+ }
+}
+let landmarker=null,stream=null,lastVideoTime=-1,frames=0,lastFps=0,latestLandmarks=null,smoothedLandmarks=null;
 let calibration=(()=>{try{return JSON.parse(localStorage.getItem('stickmanCalibration')||'null')}catch{return null}})();
 let gameActive=false,gamePaused=false,xGestureStart=0,xGestureLatched=false,xGestureLostStart=0,handLandmarker=null,lastHandVideoTime=-1,lastHands=[];
 const pauseMenu=document.querySelector('#pauseMenu'),gameHud=document.querySelector('#gameHud'),pauseStatus=document.querySelector('#pauseStatus');
 function openPause(){if(!gameActive||gamePaused)return;gamePaused=true;pauseMenu.style.display='flex';pauseStatus.textContent='Игра остановлена';}
 function closePause(){gamePaused=false;pauseMenu.style.display='none';xGestureStart=0;xGestureLatched=true;}
-function startGame(){gameActive=true;gamePaused=false;document.body.classList.remove('menu-active');document.body.classList.add('game-active');grid.visible=true;enemy.visible=true;video.classList.remove('menu-preview');document.querySelector('#mainMenu').style.display='none';document.querySelector('#calibrationScreen').style.display='none';pauseMenu.style.display='none';gameHud.style.display='flex';camera.position.set(0,1.35,0);camera.lookAt(0,1.35,-5);enemy.position.set(0,-.95,-3.7);document.querySelector('#gestureHint').textContent='Голова · торс · руки · пальцы';document.querySelector('#menuStatus').textContent='Бой начался · вид от первого лица';}
+function startGame(){gameActive=true;gamePaused=false;fpGroup.visible=true;document.body.classList.remove('menu-active');document.body.classList.add('game-active');grid.visible=true;enemy.visible=true;video.classList.add('menu-preview');document.querySelector('#mainMenu').style.display='none';document.querySelector('#calibrationScreen').style.display='none';pauseMenu.style.display='none';gameHud.style.display='flex';camera.position.set(0,1.35,0);camera.lookAt(0,1.35,-5);enemy.position.set(0,-.95,-3.7);document.querySelector('#gestureHint').textContent='Голова · торс · руки · пальцы';document.querySelector('#menuStatus').textContent='Бой начался · вид от первого лица';}
 document.querySelectorAll('#mainMenu [data-mode]').forEach(btn=>btn.addEventListener('click',()=>{const mode=btn.dataset.mode;if(mode==='offline'){startGame();return;}const labels={online:'Мультиплеер появится в следующей версии.',character:'Выбор персонажа пока разрабатывается.',settings:'Настройки пока разрабатываются.'};document.querySelector('#menuStatus').textContent=labels[mode]||'Скоро будет доступно.';}));
 document.querySelector('#resumeGame').addEventListener('click',closePause);
 document.querySelector('#pauseSettings').addEventListener('click',()=>pauseStatus.textContent='Настройки добавим следующим этапом.');
 document.querySelector('#restartGame').addEventListener('click',()=>{enemy.position.set(0,-.95,-3.7);closePause();});
-document.querySelector('#backToMenu').addEventListener('click',()=>{gameActive=false;gamePaused=false;camera.position.set(0,1.35,8.2);camera.lookAt(0,1,0);document.body.classList.remove('game-active');document.body.classList.add('menu-active');grid.visible=false;enemy.visible=false;video.classList.add('menu-preview');pauseMenu.style.display='none';gameHud.style.display='none';document.querySelector('#mainMenu').style.display='flex';document.querySelector('#mainMenu').classList.add('menu-visible');document.querySelector('#menuStatus').textContent='Возвращение в главное меню';});
+document.querySelector('#backToMenu').addEventListener('click',()=>{gameActive=false;gamePaused=false;fpGroup.visible=false;camera.position.set(0,1.35,8.2);camera.lookAt(0,1,0);document.body.classList.remove('game-active');document.body.classList.add('menu-active');grid.visible=false;enemy.visible=false;video.classList.add('menu-preview');pauseMenu.style.display='none';gameHud.style.display='none';document.querySelector('#mainMenu').style.display='flex';document.querySelector('#mainMenu').classList.add('menu-visible');document.querySelector('#menuStatus').textContent='Возвращение в главное меню';});
 function detectPauseGesture(p,now){
  if(!gameActive||gamePaused||!p)return;
  const visible=i=>p[i]&&Number.isFinite(p[i].x)&&Number.isFinite(p[i].y)&&p[i].visibility>.38;
@@ -173,7 +208,7 @@ function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSiz
 function worldPoint(p){if(document.body.classList.contains('menu-active')){const h=2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*8.2,w=h*camera.aspect;const sx=.04+(1-p.x)*.40,sy=.08+p.y*.82;return new THREE.Vector3((sx-.5)*w,1+(0.5-sy)*h,(-p.z||0)*.35)}const scale=calibration?.scale||4.2;return new THREE.Vector3((.5-p.x)*scale-1.15,(.9-p.y)*scale,(-p.z||0)*1.2)}
 function bone(b,a,c){b.mesh.position.copy(a).add(c).multiplyScalar(.5);tmp.copy(c).sub(a);const len=tmp.length();b.mesh.scale.set(1,len,1);b.mesh.quaternion.setFromUnitVectors(up,tmp.normalize())}
 const bodyJointIds=new Set([0,11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32]);
-function drawPose(lm){if(!lm)return;if(gameActive){hidePlayerPose();return;}const pose=lm.map(p=>({...p}));if(document.body.classList.contains('menu-active')&&pose[23]?.visibility>.3&&pose[24]?.visibility>.3){const hipY=(pose[23].y+pose[24].y)/2,hipX=(pose[23].x+pose[24].x)/2,torsoLen=Math.max(.12,hipY-(pose[0]?.y||hipY-.25));for(const [i,dx,dy] of [[25,-.035,.42],[26,.035,.42],[27,-.045,.82],[28,.045,.82],[29,-.07,.84],[30,.07,.84],[31,-.09,.86],[32,.09,.86]]){if(!pose[i]||pose[i].visibility<.3)pose[i]={x:hipX+dx,y:Math.min(.98,hipY+dy*torsoLen*1.35),z:0,visibility:.85};}}const pts=pose.map(worldPoint);for(let i=0;i<33;i++){const ok=bodyJointIds.has(i)&&pose[i]&&pose[i].visibility>.3;joints[i].visible=!!ok;if(ok)joints[i].position.copy(pts[i])}for(const b of bones){const ok=pose[b.a]&&pose[b.b]&&pose[b.a].visibility>.3&&pose[b.b].visibility>.3;b.mesh.visible=!!ok;if(ok)bone(b,pts[b.a],pts[b.b])}const core=[11,12,23,24].every(i=>lm[i]&&lm[i].visibility>.3);headMesh.visible=!!(lm[0]&&lm[0].visibility>.3);chestMesh.visible=core;pelvisMesh.visible=core;if(headMesh.visible){headMesh.position.copy(pts[0]);headMesh.position.y+=.12}if(core){const s=pts[11].clone().add(pts[12]).multiplyScalar(.5),hip=pts[23].clone().add(pts[24]).multiplyScalar(.5);chestMesh.position.copy(s).lerp(hip,.34);chestMesh.scale.set(Math.max(.16,s.distanceTo(pts[11])*.95),Math.max(.22,s.distanceTo(hip)*.34),.14);pelvisMesh.position.copy(s).lerp(hip,.88);pelvisMesh.scale.set(.22,.16,.14)}}
+function drawPose(lm){if(!lm)return;if(gameActive){hidePlayerPose();updateFirstPersonArms(lm,lastHands);return;}const pose=lm.map(p=>({...p}));if(document.body.classList.contains('menu-active')&&pose[23]?.visibility>.3&&pose[24]?.visibility>.3){const hipY=(pose[23].y+pose[24].y)/2,hipX=(pose[23].x+pose[24].x)/2,torsoLen=Math.max(.12,hipY-(pose[0]?.y||hipY-.25));for(const [i,dx,dy] of [[25,-.035,.42],[26,.035,.42],[27,-.045,.82],[28,.045,.82],[29,-.07,.84],[30,.07,.84],[31,-.09,.86],[32,.09,.86]]){if(!pose[i]||pose[i].visibility<.3)pose[i]={x:hipX+dx,y:Math.min(.98,hipY+dy*torsoLen*1.35),z:0,visibility:.85};}}const pts=pose.map(worldPoint);for(let i=0;i<33;i++){const ok=bodyJointIds.has(i)&&pose[i]&&pose[i].visibility>.3;joints[i].visible=!!ok;if(ok)joints[i].position.copy(pts[i])}for(const b of bones){const ok=pose[b.a]&&pose[b.b]&&pose[b.a].visibility>.3&&pose[b.b].visibility>.3;b.mesh.visible=!!ok;if(ok)bone(b,pts[b.a],pts[b.b])}const core=[11,12,23,24].every(i=>lm[i]&&lm[i].visibility>.3);headMesh.visible=!!(lm[0]&&lm[0].visibility>.3);chestMesh.visible=core;pelvisMesh.visible=core;if(headMesh.visible){headMesh.position.copy(pts[0]);headMesh.position.y+=.12}if(core){const s=pts[11].clone().add(pts[12]).multiplyScalar(.5),hip=pts[23].clone().add(pts[24]).multiplyScalar(.5);chestMesh.position.copy(s).lerp(hip,.34);chestMesh.scale.set(Math.max(.16,s.distanceTo(pts[11])*.95),Math.max(.22,s.distanceTo(hip)*.34),.14);pelvisMesh.position.copy(s).lerp(hip,.88);pelvisMesh.scale.set(.22,.16,.14)}}
 function smoothPose(raw){
  if(!raw){smoothedLandmarks=null;return null;}
  if(!smoothedLandmarks){smoothedLandmarks=raw.map(p=>({...p}));return smoothedLandmarks;}
@@ -196,7 +231,7 @@ function smoothHandLandmarks(rawHands){
   if(!smoothedHands[h]||smoothedHands[h].length!==rawHands[h].length){smoothedHands[h]=rawHands[h].map(p=>({...p}));continue;}
   for(let i=0;i<rawHands[h].length;i++){
    const a=smoothedHands[h][i],b=rawHands[h][i],movement=Math.hypot(b.x-a.x,b.y-a.y);
-   const alpha=movement>.025?.8:movement>.01?.56:.3;
+   const alpha=movement>.045?.86:movement>.018?.64:.38;
    a.x+=(b.x-a.x)*alpha;a.y+=(b.y-a.y)*alpha;a.z+=(b.z-a.z)*alpha;
   }
  }
@@ -234,6 +269,7 @@ function checkMenuBodyTouch(lm,now){
  if(!menuTouchLatched&&dwell>=1){menuTouchLatched=true;hit.click();menuTouchStarted=0;lastMenuButton=null;touchProgress.style.width='0%';}
 }
 function drawHands(hands){
+ if(document.body.classList.contains('game-active')){handCtx.clearRect(0,0,handOverlay.width,handOverlay.height);return;}
  const rect=stage.getBoundingClientRect(),w=rect.width,h=rect.height,dpr=Math.min(devicePixelRatio||1,1.5);
  if(handOverlay.width!==Math.round(w*dpr)||handOverlay.height!==Math.round(h*dpr)){handOverlay.width=Math.round(w*dpr);handOverlay.height=Math.round(h*dpr)}
  handCtx.setTransform(dpr,0,0,dpr,0,0);handCtx.clearRect(0,0,w,h);if(!hands?.length)return;
