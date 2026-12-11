@@ -102,6 +102,12 @@ body.game-active #pauseMenu{display:none!important}
  body.game-active #gameHud{flex-wrap:nowrap;gap:10px}
 }
 body.game-active #depthDebug{font-size:10px;color:#a9d8ff;background:#091426dd;border:1px solid #70b4ff55;border-radius:9px;padding:7px 9px}
+
+/* v22 live diagnostics: raw model coordinates, separate from avatar rendering. */
+#motionDiagnostics{display:none;position:fixed;z-index:8;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));max-height:31dvh;overflow:auto;padding:9px 11px;border:1px solid #70b4ff77;border-radius:11px;background:rgba(5,12,24,.91);color:#dcecff;font:10px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;backdrop-filter:blur(7px)}
+#motionDiagnostics strong{color:#7de8ff;font-family:system-ui,Arial;font-size:11px}
+body.game-active #motionDiagnostics{display:block}
+@media(orientation:landscape){#motionDiagnostics{max-width:min(690px,76vw);max-height:35dvh}}
 </style>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));}</script></head>
 <body><div id="app"><header class="top"><div><h1>STICKMAN · MOTION CAPTURE</h1><div class="sub">Проверка 3D Motion Capture</div></div><div id="fps">-- FPS</div></header>
@@ -111,7 +117,7 @@ body.game-active #depthDebug{font-size:10px;color:#a9d8ff;background:#091426dd;b
 <p id="calibrationText">Совмести своё тело с контуром на экране и прими T-позу.</p>
 <svg class="scanGuide" viewBox="0 0 300 620" aria-label="Пустой контур человека в T-позе"><path d="M150 18 C126 18 113 36 113 61 C113 83 124 99 139 106 L137 132 C134 148 119 158 99 164 L61 164 L19 164 C9 164 5 171 5 180 C5 189 11 195 21 195 L102 195 C117 195 126 203 130 220 L136 275 L127 337 L120 405 L116 482 L112 574 C111 591 119 601 132 601 C144 601 150 592 151 577 L155 486 L150 424 L150 424 L145 486 L149 577 C150 592 156 601 168 601 C181 601 189 591 188 574 L184 482 L180 405 L173 337 L164 275 L170 220 C174 203 183 195 198 195 L279 195 C289 195 295 189 295 180 C295 171 291 164 281 164 L239 164 L201 164 C181 158 166 148 163 132 L161 106 C176 99 187 83 187 61 C187 36 174 18 150 18 Z"/></svg>
 <div id="scanLabel">ОЖИДАНИЕ КАМЕРЫ</div><div id="scanProgress"><div id="scanBar"></div></div></div></div>
-<div id="mainMenu"><div class="panel"><div class="menuLayout"><div class="menuCharacterZone"><div class="menuCharacterHint">Твой 3D-манекен будет повторять движения в реальном времени.</div></div><div class="menuControlZone"><div class="menuControlCard"><div class="eyebrow">STICKMAN MOTION</div><h2>Главное меню</h2><p>Сейчас проверяем только захват и анимацию тела.</p><div class="menuButtons"><button data-mode="offline">Проверить движения</button><button class="secondary" data-mode="settings">Настройки</button></div><div id="menuStatus">Калибровка завершена</div><div id="trackingStatus"><span id="trackingDot"></span><span id="trackingText">ОЖИДАНИЕ КАМЕРЫ</span></div><div id="touchProgress"></div></div></div></div></div></div><div id="pauseMenu"><div class="pausePanel"><div class="eyebrow">ИГРА НА ПАУЗЕ</div><h2>Пауза</h2><p>Скрести руки крестом X перед грудью, чтобы снова открыть это меню.</p><div class="pauseButtons"><button id="resumeGame">Продолжить игру</button><button id="pauseSettings" class="secondary">Настройки</button><button id="restartGame" class="secondary">Перезапустить бой</button><button id="backToMenu" class="secondary">Главное меню</button></div><div id="pauseStatus"></div></div></div><div id="gameHud"><span>ТЕСТ 3D MOTION CAPTURE</span><div id="testTrackingStatus"><span id="testTrackingDot"></span><span id="testTrackingText">ОЖИДАНИЕ КАМЕРЫ</span></div><span>Встань так, чтобы всё тело было видно камере</span><span id="depthDebug">ГЛУБИНА РУК · ожидание</span></div></div>
+<div id="mainMenu"><div class="panel"><div class="menuLayout"><div class="menuCharacterZone"><div class="menuCharacterHint">Твой 3D-манекен будет повторять движения в реальном времени.</div></div><div class="menuControlZone"><div class="menuControlCard"><div class="eyebrow">STICKMAN MOTION</div><h2>Главное меню</h2><p>Сейчас проверяем только захват и анимацию тела.</p><div class="menuButtons"><button data-mode="offline">Проверить движения</button><button class="secondary" data-mode="settings">Настройки</button></div><div id="menuStatus">Калибровка завершена</div><div id="trackingStatus"><span id="trackingDot"></span><span id="trackingText">ОЖИДАНИЕ КАМЕРЫ</span></div><div id="touchProgress"></div></div></div></div></div></div><div id="pauseMenu"><div class="pausePanel"><div class="eyebrow">ИГРА НА ПАУЗЕ</div><h2>Пауза</h2><p>Скрести руки крестом X перед грудью, чтобы снова открыть это меню.</p><div class="pauseButtons"><button id="resumeGame">Продолжить игру</button><button id="pauseSettings" class="secondary">Настройки</button><button id="restartGame" class="secondary">Перезапустить бой</button><button id="backToMenu" class="secondary">Главное меню</button></div><div id="pauseStatus"></div></div></div><div id="gameHud"><span>ТЕСТ 3D MOTION CAPTURE</span><div id="testTrackingStatus"><span id="testTrackingDot"></span><span id="testTrackingText">ОЖИДАНИЕ КАМЕРЫ</span></div><span>Встань так, чтобы всё тело было видно камере</span><span id="depthDebug">ГЛУБИНА РУК · ожидание</span></div><div id="motionDiagnostics"><strong>V22 · ДИАГНОСТИКА ДВИЖЕНИЯ</strong>\nОжидание данных камеры…</div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {PoseLandmarker,HandLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -475,6 +481,14 @@ function updateTrackingStatus(lm){
  if(testStatus){testStatus.className=trackingStatus.className;testText.textContent='ОТСЛЕЖИВАНИЕ · '+pct+'% · '+label;}
  const depthDebug=document.querySelector('#depthDebug');if(depthDebug){const w=latestWorldLandmarks;const l=w?.[15]?.z,r=w?.[16]?.z;depthDebug.textContent=Number.isFinite(l)&&Number.isFinite(r)?'РУКИ Z · Л '+l.toFixed(2)+' / П '+r.toFixed(2):'ГЛУБИНА РУК · нет данных';}
 }
+function updateMotionDiagnostics(pose,world){
+ const panel=document.querySelector('#motionDiagnostics');if(!panel)return;
+ if(!pose){panel.textContent='V22 · ДИАГНОСТИКА ДВИЖЕНИЯ\\nЧеловек не обнаружен';return;}
+ const fmt=(v)=>Number.isFinite(v)?v.toFixed(3):'—';
+ const row=(label,id)=>{const p=pose[id],w=world?.[id];if(!p)return label+': нет точки';const confidence=p.visibility??p.presence;return label+'  P xyz '+fmt(p.x)+' '+fmt(p.y)+' '+fmt(p.z)+'  vis '+fmt(confidence)+'\\n      W xyz '+fmt(w?.x)+' '+fmt(w?.y)+' '+fmt(w?.z);};
+ const lines=['V22 · СЫРЫЕ КООРДИНАТЫ MEDIAPIPE','P = image landmarks (x/y 0–1; z относительная глубина)','W = world landmarks (оценка 3D в метрах, начало около таза)','Стороны указаны так, как их определяет модель.','',row('ЛЕВОЕ ПЛЕЧО',11),row('ЛЕВЫЙ ЛОКОТЬ',13),row('ЛЕВОЕ ЗАПЯСТЬЕ',15),'',row('ПРАВОЕ ПЛЕЧО',12),row('ПРАВЫЙ ЛОКОТЬ',14),row('ПРАВОЕ ЗАПЯСТЬЕ',16),'','FPS: '+(fpsEl?.textContent||'—')+' · РУКИ: '+(handLandmarker?'Hand Landmarker активен':'Hand Landmarker не готов')];
+ panel.textContent=lines.join('\\n');
+}
 function checkMenuBodyTouch(lm,now){
  if(!document.body.classList.contains('menu-active')||!lm){touchProgress.style.width='0%';return;}
  const points=[15,16,27,28].filter(i=>lm[i]&&lm[i].visibility>.68);
@@ -536,6 +550,7 @@ function loop(){
    latestLandmarks=rawLandmarks?smoothPose(rawLandmarks):null;
    const rawWorldLandmarks=r.worldLandmarks?.[0]||null;
    latestWorldLandmarks=rawWorldLandmarks?smoothWorldPose(rawWorldLandmarks):null;
+   updateMotionDiagnostics(rawLandmarks,rawWorldLandmarks);
    if(latestLandmarks){
     updateTrackingStatus(rawLandmarks);
     if(!gamePaused)drawPose(latestLandmarks,latestWorldLandmarks);
