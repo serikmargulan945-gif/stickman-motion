@@ -483,11 +483,11 @@ function updateTrackingStatus(lm){
 }
 function updateMotionDiagnostics(pose,world){
  const panel=document.querySelector('#motionDiagnostics');if(!panel)return;
- if(!pose){panel.textContent='V22 · ДИАГНОСТИКА ДВИЖЕНИЯ\\nЧеловек не обнаружен';return;}
+ if(!pose){panel.textContent='V22 · ДИАГНОСТИКА ДВИЖЕНИЯ\nЧеловек не обнаружен';return;}
  const fmt=(v)=>Number.isFinite(v)?v.toFixed(3):'—';
- const row=(label,id)=>{const p=pose[id],w=world?.[id];if(!p)return label+': нет точки';const confidence=p.visibility??p.presence;return label+'  P xyz '+fmt(p.x)+' '+fmt(p.y)+' '+fmt(p.z)+'  vis '+fmt(confidence)+'\\n      W xyz '+fmt(w?.x)+' '+fmt(w?.y)+' '+fmt(w?.z);};
+ const row=(label,id)=>{const p=pose[id],w=world?.[id];if(!p)return label+': нет точки';const confidence=p.visibility??p.presence;return label+'  P xyz '+fmt(p.x)+' '+fmt(p.y)+' '+fmt(p.z)+'  vis '+fmt(confidence)+'\n      W xyz '+fmt(w?.x)+' '+fmt(w?.y)+' '+fmt(w?.z);};
  const lines=['V22 · СЫРЫЕ КООРДИНАТЫ MEDIAPIPE','P = image landmarks (x/y 0–1; z относительная глубина)','W = world landmarks (оценка 3D в метрах, начало около таза)','Стороны указаны так, как их определяет модель.','',row('ЛЕВОЕ ПЛЕЧО',11),row('ЛЕВЫЙ ЛОКОТЬ',13),row('ЛЕВОЕ ЗАПЯСТЬЕ',15),'',row('ПРАВОЕ ПЛЕЧО',12),row('ПРАВЫЙ ЛОКОТЬ',14),row('ПРАВОЕ ЗАПЯСТЬЕ',16),'','FPS: '+(fpsEl?.textContent||'—')+' · РУКИ: '+(handLandmarker?'Hand Landmarker активен':'Hand Landmarker не готов')];
- panel.textContent=lines.join('\\n');
+ panel.textContent=lines.join('\n');
 }
 function checkMenuBodyTouch(lm,now){
  if(!document.body.classList.contains('menu-active')||!lm){touchProgress.style.width='0%';return;}
