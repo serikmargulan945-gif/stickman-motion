@@ -476,9 +476,8 @@ function loop(){
    const r=landmarker.detectForVideo(video,stamp);
    if(handLandmarker&&video.currentTime!==lastHandVideoTime){
     lastHandVideoTime=video.currentTime;
-    const hr=handLandmarker.detectForVideo(video,stamp);
-    lastHands=smoothHandLandmarks(hr.landmarks||[]);
-    handFrameCount++;
+    try{const hr=handLandmarker.detectForVideo(video,stamp);lastHands=smoothHandLandmarks(hr.landmarks||[]);handFrameCount++;}
+    catch(handError){console.warn('Hand tracking frame failed:',handError);handLandmarker=null;}
    }
    poseFrameCount++;
    const rawLandmarks=r.landmarks?.[0]||null;
