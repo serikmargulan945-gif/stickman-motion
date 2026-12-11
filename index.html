@@ -80,16 +80,24 @@ body.game-active #stage canvas{z-index:2}
 #opponentHealth{height:7px;margin-top:5px;border-radius:8px;background:#334155;overflow:hidden}#opponentHealthFill{display:block;width:100%;height:100%;background:linear-gradient(90deg,#ffb04a,#ff5b65);transition:width .18s}
 .debug-toggle{pointer-events:auto;align-self:flex-start;border:1px solid #70b4ff66;background:#152844dd;color:#bfe0ff;padding:7px 9px;font-size:9px;border-radius:8px;touch-action:manipulation}
 @media(max-width:420px){#gameHud{top:7px;left:7px;right:7px;gap:5px}#gameHud span{font-size:9px;padding:7px 8px}#opponentHealthWrap{min-width:100px;padding:6px 8px}}
+
+/* Motion-capture test mode: clean third-person view, no combat interface. */
+body.game-active #cam{display:none!important}
+body.game-active #stage canvas{display:block;z-index:2}
+body.game-active #gameHud{display:flex!important;position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;align-items:center;justify-content:center;gap:10px;pointer-events:none}
+body.game-active #gameHud>span{background:#091426dd;border:1px solid #70b4ff55;border-radius:10px;padding:8px 11px;color:#e7f2ff;font-size:11px;font-weight:800}
+body.game-active #trackingStatus{margin:0;background:#091426dd}
+body.game-active #pauseMenu{display:none!important}
 </style>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));}</script></head>
-<body><div id="app"><header class="top"><div><h1>STICKMAN · MOTION CAPTURE</h1><div class="sub">Калибровка тела · тренировочный противник</div></div><div id="fps">-- FPS</div></header>
+<body><div id="app"><header class="top"><div><h1>STICKMAN · MOTION CAPTURE</h1><div class="sub">Проверка 3D Motion Capture</div></div><div id="fps">-- FPS</div></header>
 <div class="controls"><button id="start">Включить камеру</button><button id="scan" class="secondary" disabled>Сканировать тело</button><button id="stop" class="secondary" disabled>Остановить</button><button id="reset" class="secondary">Сбросить калибровку</button></div>
 <div id="stageWrap"><div id="stage"><div id="hint"></div><video id="cam" playsinline muted></video><canvas id="handOverlay"></canvas></div></div>
 <div id="calibrationScreen"><div class="panel">
 <p id="calibrationText">Совмести своё тело с контуром на экране и прими T-позу.</p>
 <svg class="scanGuide" viewBox="0 0 300 620" aria-label="Пустой контур человека в T-позе"><path d="M150 18 C126 18 113 36 113 61 C113 83 124 99 139 106 L137 132 C134 148 119 158 99 164 L61 164 L19 164 C9 164 5 171 5 180 C5 189 11 195 21 195 L102 195 C117 195 126 203 130 220 L136 275 L127 337 L120 405 L116 482 L112 574 C111 591 119 601 132 601 C144 601 150 592 151 577 L155 486 L150 424 L150 424 L145 486 L149 577 C150 592 156 601 168 601 C181 601 189 591 188 574 L184 482 L180 405 L173 337 L164 275 L170 220 C174 203 183 195 198 195 L279 195 C289 195 295 189 295 180 C295 171 291 164 281 164 L239 164 L201 164 C181 158 166 148 163 132 L161 106 C176 99 187 83 187 61 C187 36 174 18 150 18 Z"/></svg>
 <div id="scanLabel">ОЖИДАНИЕ КАМЕРЫ</div><div id="scanProgress"><div id="scanBar"></div></div></div></div>
-<div id="mainMenu"><div class="panel"><div class="menuLayout"><div class="menuCharacterZone"><div class="menuCharacterHint">Твой 3D-персонаж повторяет движения. Коснись кнопки рукой или ногой.</div></div><div class="menuControlZone"><div class="menuControlCard"><div class="eyebrow">STICKMAN MOTION</div><h2>Главное меню</h2><p>Выбери режим движением персонажа.</p><div class="menuButtons"><button data-mode="offline">Одиночная игра</button><button data-mode="online">Мультиплеер</button><button class="secondary" data-mode="character">Персонаж</button><button class="secondary" data-mode="settings">Настройки</button></div><div id="menuStatus">Калибровка завершена</div><div id="trackingStatus"><span id="trackingDot"></span><span id="trackingText">ОЖИДАНИЕ КАМЕРЫ</span></div><div id="touchProgress"></div></div></div></div></div></div><div id="pauseMenu"><div class="pausePanel"><div class="eyebrow">ИГРА НА ПАУЗЕ</div><h2>Пауза</h2><p>Скрести руки крестом X перед грудью, чтобы снова открыть это меню.</p><div class="pauseButtons"><button id="resumeGame">Продолжить игру</button><button id="pauseSettings" class="secondary">Настройки</button><button id="restartGame" class="secondary">Перезапустить бой</button><button id="backToMenu" class="secondary">Главное меню</button></div><div id="pauseStatus"></div></div></div><div id="gameHud"><span>БОЙ · ТРЕНИРОВКА</span><span>ПОПАДАНИЯ: <b id="hitCount">0</b></span><div id="opponentHealthWrap">СОПЕРНИК<div id="opponentHealth"><i id="opponentHealthFill"></i></div></div><span id="gestureHint">Удары вперёд · X — пауза</span><span id="combatTracking">КАМЕРА: ПОИСК</span><button id="debugToggle" class="debug-toggle" type="button">DEBUG: OFF</button></div></div>
+<div id="mainMenu"><div class="panel"><div class="menuLayout"><div class="menuCharacterZone"><div class="menuCharacterHint">Твой 3D-манекен будет повторять движения в реальном времени.</div></div><div class="menuControlZone"><div class="menuControlCard"><div class="eyebrow">STICKMAN MOTION</div><h2>Главное меню</h2><p>Сейчас проверяем только захват и анимацию тела.</p><div class="menuButtons"><button data-mode="offline">Проверить движения</button><button class="secondary" data-mode="settings">Настройки</button></div><div id="menuStatus">Калибровка завершена</div><div id="trackingStatus"><span id="trackingDot"></span><span id="trackingText">ОЖИДАНИЕ КАМЕРЫ</span></div><div id="touchProgress"></div></div></div></div></div></div><div id="pauseMenu"><div class="pausePanel"><div class="eyebrow">ИГРА НА ПАУЗЕ</div><h2>Пауза</h2><p>Скрести руки крестом X перед грудью, чтобы снова открыть это меню.</p><div class="pauseButtons"><button id="resumeGame">Продолжить игру</button><button id="pauseSettings" class="secondary">Настройки</button><button id="restartGame" class="secondary">Перезапустить бой</button><button id="backToMenu" class="secondary">Главное меню</button></div><div id="pauseStatus"></div></div></div><div id="gameHud"><span>ТЕСТ 3D MOTION CAPTURE</span><div id="trackingStatus"><span id="trackingDot"></span><span id="trackingText">ОЖИДАНИЕ КАМЕРЫ</span></div><span>Встань так, чтобы всё тело было видно камере</span></div></div><span id="gestureHint">Удары вперёд · X — пауза</span><span id="combatTracking">КАМЕРА: ПОИСК</span><button id="debugToggle" class="debug-toggle" type="button">DEBUG: OFF</button></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {PoseLandmarker,HandLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -339,12 +347,26 @@ function updatePlayerMovement(pose,now){
  camera.position.y=1.55-playerSquat*.42;
  camera.lookAt(camera.position.x*.5,camera.position.y-.07,camera.position.z-3.45);
 }
-function startGame(){gameActive=true;gamePaused=false;lastArmUpdateAt=0;lastCombatFrameAt=0;lastMoveAt=0;playerLeanX=0;playerLeanZ=0;baseHipY=latestLandmarks?((latestLandmarks[23].y+latestLandmarks[24].y)/2):null;playerSquat=0;camera.position.set(0,1.55,0);avatarRoot.visible=false;avatarRoot.position.set(0,0,0);fpGroup.visible=true;document.body.classList.remove('menu-active');document.body.classList.add('game-active');scene.background=new THREE.Color(0x080d18);arena.visible=true;grid.visible=true;enemy.visible=true;enemy.userData.hitUntil=0;setDebugVisible(debugVisible);video.classList.add('menu-preview');document.querySelector('#mainMenu').style.display='none';document.querySelector('#calibrationScreen').style.display='none';pauseMenu.style.display='none';gameHud.style.display='flex';camera.position.set(0,1.55,0);camera.lookAt(0,1.48,-3.45);resetCombat();updateEnemy(performance.now());document.querySelector('#menuStatus').textContent='Тренировка боя · вид от первого лица';}
+function startGame(){
+ gameActive=true;gamePaused=false;lastArmUpdateAt=0;lastCombatFrameAt=0;lastMoveAt=0;
+ playerLeanX=0;playerLeanZ=0;playerSquat=0;
+ camera.position.set(0,1.75,8.8);camera.lookAt(0,1.55,0);
+ avatarRoot.visible=true;avatarRoot.position.set(0,0,0);
+ fpGroup.visible=false;
+ document.body.classList.remove('menu-active');document.body.classList.add('game-active');
+ scene.background=new THREE.Color(0x080d18);
+ arena.visible=false;grid.visible=true;enemy.visible=false;
+ video.classList.remove('menu-preview');
+ document.querySelector('#mainMenu').style.display='none';
+ document.querySelector('#calibrationScreen').style.display='none';
+ pauseMenu.style.display='none';gameHud.style.display='flex';
+ document.querySelector('#menuStatus').textContent='Режим проверки захвата движений';
+}
 document.querySelectorAll('#mainMenu [data-mode]').forEach(btn=>btn.addEventListener('click',()=>{const mode=btn.dataset.mode;if(mode==='offline'){startGame();return;}const labels={online:'Мультиплеер появится в следующей версии.',character:'Выбор персонажа пока разрабатывается.',settings:'Настройки пока разрабатываются.'};document.querySelector('#menuStatus').textContent=labels[mode]||'Скоро будет доступно.';}));
 document.querySelector('#resumeGame').addEventListener('click',closePause);
 document.querySelector('#pauseSettings').addEventListener('click',()=>pauseStatus.textContent='Настройки добавим следующим этапом.');
-document.querySelector('#restartGame').addEventListener('click',()=>{enemy.position.set(0,-.15,-1.82);resetCombat();closePause();});
-document.querySelector('#backToMenu').addEventListener('click',()=>{gameActive=false;gamePaused=false;setDebugVisible(false);fpGroup.visible=false;avatarRoot.visible=true;avatarRoot.position.set(0,0,0);camera.position.set(0,1.35,8.2);camera.lookAt(0,1,0);scene.background=null;arena.visible=false;document.body.classList.remove('game-active');document.body.classList.add('menu-active');grid.visible=false;enemy.visible=false;video.classList.add('menu-preview');pauseMenu.style.display='none';gameHud.style.display='none';document.querySelector('#mainMenu').style.display='flex';document.querySelector('#mainMenu').classList.add('menu-visible');document.querySelector('#menuStatus').textContent='Возвращение в главное меню';});
+document.querySelector('#restartGame').addEventListener('click',()=>{closePause();});
+document.querySelector('#backToMenu').addEventListener('click',()=>{gameActive=false;gamePaused=false;setDebugVisible(false);fpGroup.visible=false;avatarRoot.visible=true;avatarRoot.position.set(0,0,0);camera.position.set(0,1.35,8.2);camera.lookAt(0,1,0);scene.background=null;arena.visible=false;document.body.classList.remove('game-active');document.body.classList.add('menu-active');grid.visible=false;enemy.visible=false;video.classList.add('menu-preview');pauseMenu.style.display='none';gameHud.style.display='none';document.querySelector('#mainMenu').style.display='flex';document.querySelector('#mainMenu').classList.add('menu-visible');document.querySelector('#menuStatus').textContent='Возвращение в меню';});
 function detectPauseGesture(p,now){
  if(!gameActive||gamePaused||!p)return;
  const visible=i=>p[i]&&Number.isFinite(p[i].x)&&Number.isFinite(p[i].y)&&p[i].visibility>.38;
@@ -374,7 +396,7 @@ function detectPauseGesture(p,now){
 
 let scanHoldStart=0,scanDone=false;const scanBar=document.querySelector('#scanBar'),scanLabel=document.querySelector('#scanLabel');
 function resize(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}new ResizeObserver(resize).observe(stage);window.addEventListener('orientationchange',()=>setTimeout(resize,180));window.addEventListener('resize',resize);if(window.visualViewport)window.visualViewport.addEventListener('resize',resize);resize();
-function worldPoint(p){if(document.body.classList.contains('menu-active')){const h=2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*8.2,w=h*camera.aspect;const sx=.04+(1-p.x)*.40,sy=.08+p.y*.82;return new THREE.Vector3((sx-.5)*w,1+(0.5-sy)*h,(-p.z||0)*.35)}return new THREE.Vector3((.5-p.x)*2.55,(.94-p.y)*3.45,-1.55-(p.z||0)*.45)}
+function worldPoint(p){if(document.body.classList.contains('menu-active')){const h=2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*8.2,w=h*camera.aspect;const sx=.04+(1-p.x)*.40,sy=.08+p.y*.82;return new THREE.Vector3((sx-.5)*w,1+(0.5-sy)*h,(-p.z||0)*.35)}return new THREE.Vector3((.5-p.x)*3.1,(.94-p.y)*3.25,-1.5-(p.z||0)*.35)}
 function bone(b,a,c){b.mesh.position.copy(a).add(c).multiplyScalar(.5);tmp.copy(c).sub(a);const len=tmp.length();b.mesh.scale.set(1,len,1);b.mesh.quaternion.setFromUnitVectors(up,tmp.normalize())}
 const bodyJointIds=new Set([0,11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32]);
 // Separate full-body player rig: the same tracked model stays visible in gameplay.
@@ -488,14 +510,11 @@ function loop(){
     updateTrackingStatus(rawLandmarks);
     if(!gamePaused)drawPose(latestLandmarks);
     if(gameActive){
-     updatePlayerMovement(latestLandmarks,stamp);
-     updateFirstPersonArms(rawLandmarks,stamp);
-     const combatDt=lastCombatFrameAt?Math.max(.001,(stamp-lastCombatFrameAt)/1000):1/30;
-     lastCombatFrameAt=stamp;
-     checkHits(stamp,combatDt);
+     // Motion-capture test: keep the camera fixed and render the tracked full-body avatar.
+     avatarRoot.visible=true;
     }
     if(!gameActive)checkMenuBodyTouch(rawLandmarks,stamp);
-    detectPauseGesture(rawLandmarks,stamp);
+    // Pause gesture disabled during motion-capture testing.
     if(!scanDone){
      const p=latestLandmarks,ok=i=>p[i]&&landmarkConfidence(p[i])>.35;
      const bodyVisible=[0,11,12,13,14,15,16,23,24].every(ok);
@@ -525,7 +544,7 @@ function loop(){
    if(fpsEl)fpsEl.textContent=frames+' FPS · P:'+poseFrameCount+' H:'+handFrameCount;
    frames=0;lastFps=now;
   }
-  if(gameActive)updateEnemy(now);
+  // Opponent AI is disabled in the motion-capture test.
   if(gameActive||document.body.classList.contains('menu-active'))renderer.render(scene,camera);
   loopErrorShown=false;
  }catch(error){
