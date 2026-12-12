@@ -1,0 +1,160 @@
+package dev.stickman.instanthmr;
+
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.activity.ComponentActivity;
+import androidx.camera.core.CameraSelector;
+import androidx.camera.core.ImageAnalysis;
+import androidx.camera.core.Preview;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.camera.view.PreviewView;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
+
+public final class MainActivity extends ComponentActivity {
+    private static final int CAMERA_PERMISSION_REQUEST = 41;
+    private final ExecutorService cameraExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final AtomicLong frameCount = new AtomicLong(0);
+
+    private PreviewView previewView;
+    private TextView statusView;
+    private long lastFpsTime = 0;
+    private long lastFrameCount = 0;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(18, 22, 29));
+
+        previewView = new PreviewView(this);
+        previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
+        previewView.setScaleType(PreviewView.ScaleType.FIT_CENTER);
+        root.addView(previewView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        statusView = new TextView(this);
+        statusView.setTextColor(Color.WHITE);
+        statusView.setTextSize(15);
+        statusView.setPadding(18, 16, 18, 18);
+        statusView.setGravity(Gravity.START);
+        statusView.setBackgroundColor(Color.rgb(28, 34, 44));
+        statusView.setText(
+                "INSTANTHMR • ANDROID TEST\n" +
+                "Camera: waiting for permission\n" +
+                "Frames: 0 | FPS: --\n" +
+                "ONNX Runtime: included\n" +
+                "InstantHMR model: not connected yet\n\n" +
+                "This test keeps camera frames on this device."
+        );
+        root.addView(statusView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        setContentView(root);
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED) {
+            startCamera();
+        } else {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.CAMERA},
+                    CAMERA_PERMISSION_REQUEST);
+        }
+    }
+
+    private void startCamera() {
+        statusView.setText("INSTANTHMR • ANDROID TEST\nStarting camera…");
+        final com.google.common.util.concurrent.ListenableFuture<ProcessCameraProvider> future =
+                ProcessCameraProvider.getInstance(this);
+
+        future.addListener(() -> {
+            try {
+                ProcessCameraProvider provider = future.get();
+                Preview preview = new Preview.Builder().build();
+                preview.setSurfaceProvider(previewView.getSurfaceProvider());
+
+                ImageAnalysis analysis = new ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build();
+                analysis.setAnalyzer(cameraExecutor, image -> {
+                    frameCount.incrementAndGet();
+                    image.close();
+                });
+
+                provider.unbindAll();
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA,
+                        preview, analysis);
+
+                statusView.setText(
+                        "INSTANTHMR • ANDROID TEST\n" +
+                        "Camera: running (front)\n" +
+                        "Frames: waiting…\n" +
+                        "ONNX Runtime: included\n" +
+                        "InstantHMR model: not connected yet\n\n" +
+                        "No camera frames are uploaded."
+                );
+                startStats();
+            } catch (Exception error) {
+                statusView.setText("Camera error: " + error.getClass().getSimpleName()
+                        + "\n" + String.valueOf(error.getMessage()));
+            }
+        }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void startStats() {
+        mainHandler.post(new Runnable() {
+            @Override public void run() {
+                long now = System.currentTimeMillis();
+                long frames = frameCount.get();
+                if (lastFpsTime != 0) {
+                    double seconds = (now - lastFpsTime) / 1000.0;
+                    double fps = seconds > 0 ? (frames - lastFrameCount) / seconds : 0;
+                    statusView.setText(String.format(java.util.Locale.US,
+                            "INSTANTHMR • ANDROID TEST\n" +
+                            "Camera: running (front)\n" +
+                            "Frames: %d | FPS: %.1f\n" +
+                            "ONNX Runtime: included\n" +
+                            "InstantHMR model: not connected yet\n\n" +
+                            "No camera frames are uploaded.", frames, fps));
+                }
+                lastFpsTime = now;
+                lastFrameCount = frames;
+                mainHandler.postDelayed(this, 1000);
+            }
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == CAMERA_PERMISSION_REQUEST && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startCamera();
+        } else if (statusView != null) {
+            statusView.setText("Camera permission is required for this local test.");
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        mainHandler.removeCallbacksAndMessages(null);
+        cameraExecutor.shutdown();
+    }
+}
