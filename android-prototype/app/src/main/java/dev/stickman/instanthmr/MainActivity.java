@@ -33,6 +33,9 @@ public final class MainActivity extends ComponentActivity {
     private TextView statusView;
     private long lastFpsTime = 0;
     private long lastFrameCount = 0;
+    private volatile int analysisWidth = 0;
+    private volatile int analysisHeight = 0;
+    private volatile int analysisRotation = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,7 +47,7 @@ public final class MainActivity extends ComponentActivity {
 
         previewView = new PreviewView(this);
         // Prefer SurfaceView when supported; it usually avoids an extra texture copy.
-        previewView.setImplementationMode(PreviewView.ImplementationMode.PERFORMANCE);
+        previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
         previewView.setScaleType(PreviewView.ScaleType.FIT_CENTER);
         root.addView(previewView, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -93,6 +96,9 @@ public final class MainActivity extends ComponentActivity {
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build();
                 analysis.setAnalyzer(cameraExecutor, image -> {
+                    analysisWidth = image.getWidth();
+                    analysisHeight = image.getHeight();
+                    analysisRotation = image.getImageInfo().getRotationDegrees();
                     frameCount.incrementAndGet();
                     image.close();
                 });
@@ -131,7 +137,7 @@ public final class MainActivity extends ComponentActivity {
                             "Frames: %d | FPS: %.1f\n" +
                             "ONNX Runtime: included\n" +
                             "InstantHMR model: not connected yet\n\n" +
-                            "No camera frames are uploaded.", frames, fps));
+                            "No camera frames are uploaded.", analysisWidth, analysisHeight, analysisRotation, frames, fps));
                 }
                 lastFpsTime = now;
                 lastFrameCount = frames;
