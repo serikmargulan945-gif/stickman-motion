@@ -19,8 +19,14 @@ import androidx.camera.view.PreviewView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
+import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
+import ai.onnxruntime.OrtSession;
 
+import android.util.Base64;
+import java.nio.FloatBuffer;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
@@ -40,6 +46,7 @@ public final class MainActivity extends ComponentActivity {
     private volatile int analysisHeight = 0;
     private volatile int analysisRotation = 0;
     private volatile String onnxStatus = "checking runtime…";
+    private volatile String inferenceStatus = "waiting";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,6 +74,7 @@ public final class MainActivity extends ComponentActivity {
                 "Camera: waiting for permission\n" +
                 "Frames: 0 | FPS: --\n" +
                 "ONNX Runtime: " + onnxStatus + "\n" +
+                "ONNX inference: " + inferenceStatus + "\n" +
                 "InstantHMR model: not connected yet\n\n" +
                 "This test keeps camera frames on this device."
         );
@@ -93,11 +101,36 @@ public final class MainActivity extends ComponentActivity {
                 String version = environment.getVersion();
                 String providers = OrtEnvironment.getAvailableProviders().toString();
                 onnxStatus = "ready • " + version + " • " + providers;
+                runIdentitySmokeTest(environment);
             } catch (Throwable error) {
                 onnxStatus = "ERROR • " + error.getClass().getSimpleName()
                         + ": " + String.valueOf(error.getMessage());
+                inferenceStatus = "not run";
             }
         });
+    }
+
+    // Small embedded Identity graph: verifies session creation and real inference.
+    // It is a runtime smoke test only, not the InstantHMR model.
+    private void runIdentitySmokeTest(OrtEnvironment environment) throws Exception {
+        final String modelBase64 =
+                "CAgSDlN0aWNrbWFuTW90aW9uOlwKHwoBeBIBeRoNaWRlbnRpdHlfdGVzdCIISWRlbnRpdHkS" +
+                "F3N0aWNrbWFuX2lkZW50aXR5X2dyYXBoWg8KAXgSCgoICAESBAoCCAFiDwoBeRIKCggIARIE" +
+                "CgIIAUIECgAQDQ==";
+        byte[] modelBytes = Base64.decode(modelBase64, Base64.DEFAULT);
+        try (OrtSession.SessionOptions options = new OrtSession.SessionOptions();
+             OrtSession session = environment.createSession(modelBytes, options);
+             OnnxTensor input = OnnxTensor.createTensor(environment,
+                     FloatBuffer.wrap(new float[]{0.25f}), new long[]{1})) {
+            Map<String, OnnxTensor> inputs = new HashMap<>();
+            inputs.put("x", input);
+            try (OrtSession.Result result = session.run(inputs)) {
+                if (result.size() != 1) {
+                    throw new IllegalStateException("Expected one output, got " + result.size());
+                }
+                inferenceStatus = "PASS • Identity model executed";
+            }
+        }
     }
 
     private void startCamera() {
@@ -131,6 +164,7 @@ public final class MainActivity extends ComponentActivity {
                         "Camera: running (front)\n" +
                         "Frames: waiting…\n" +
                         "ONNX Runtime: " + onnxStatus + "\n" +
+                        "ONNX inference: " + inferenceStatus + "\n" +
                         "InstantHMR model: not connected yet\n\n" +
                         "No camera frames are uploaded."
                 );
@@ -156,6 +190,7 @@ public final class MainActivity extends ComponentActivity {
                             "Analysis: %d×%d | rotation: %d°\n" +
                             "Frames: %d | FPS: %.1f\n" +
                             "ONNX Runtime: " + onnxStatus + "\n" +
+                            "ONNX inference: " + inferenceStatus + "\n" +
                             "InstantHMR model: not connected yet\n\n" +
                             "No camera frames are uploaded.", analysisWidth, analysisHeight, analysisRotation, frames, fps));
                 }
