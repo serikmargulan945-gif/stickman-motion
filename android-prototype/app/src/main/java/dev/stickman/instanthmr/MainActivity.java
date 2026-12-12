@@ -1,14 +1,23 @@
 package dev.stickman.instanthmr;
 
 import android.Manifest;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.Surface;
+import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 import androidx.camera.core.CameraSelector;
@@ -26,6 +35,7 @@ import ai.onnxruntime.OrtSession;
 import android.util.Base64;
 import java.nio.FloatBuffer;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,11 +52,18 @@ public final class MainActivity extends ComponentActivity {
     private TextView statusView;
     private long lastFpsTime = 0;
     private long lastFrameCount = 0;
+    private long testStartedAt = 0;
     private volatile int analysisWidth = 0;
     private volatile int analysisHeight = 0;
     private volatile int analysisRotation = 0;
-    private volatile String onnxStatus = "checking runtime…";
+    private volatile double currentFps = 0;
+    private volatile double minFps = Double.POSITIVE_INFINITY;
+    private volatile double maxFps = 0;
+    private volatile String cameraStatus = "waiting for permission";
+    private volatile String cameraError = "none";
+    private volatile String onnxStatus = "checking…";
     private volatile String inferenceStatus = "waiting";
+    private volatile long inferenceMs = -1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -57,31 +74,53 @@ public final class MainActivity extends ComponentActivity {
         root.setBackgroundColor(Color.rgb(18, 22, 29));
 
         previewView = new PreviewView(this);
-        // Use COMPATIBLE as the baseline; PERFORMANCE was slower in the phone test.
         previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
         previewView.setScaleType(PreviewView.ScaleType.FIT_CENTER);
         root.addView(previewView, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        ScrollView panel = new ScrollView(this);
+        panel.setFillViewport(true);
+        LinearLayout panelContent = new LinearLayout(this);
+        panelContent.setOrientation(LinearLayout.VERTICAL);
+        panelContent.setPadding(16, 12, 16, 12);
+        panelContent.setBackgroundColor(Color.rgb(28, 34, 44));
+
         statusView = new TextView(this);
         statusView.setTextColor(Color.WHITE);
-        statusView.setTextSize(15);
-        statusView.setPadding(18, 16, 18, 18);
+        statusView.setTextSize(14);
         statusView.setGravity(Gravity.START);
-        statusView.setBackgroundColor(Color.rgb(28, 34, 44));
-        statusView.setText(
-                "INSTANTHMR • ANDROID TEST\n" +
-                "Camera: waiting for permission\n" +
-                "Frames: 0 | FPS: --\n" +
-                "ONNX Runtime: " + onnxStatus + "\n" +
-                "ONNX inference: " + inferenceStatus + "\n" +
-                "InstantHMR model: not connected yet\n\n" +
-                "This test keeps camera frames on this device."
+        statusView.setTextIsSelectable(true);
+        panelContent.addView(statusView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        Button copyButton = new Button(this);
+        copyButton.setText("Скопировать отчёт");
+        copyButton.setOnClickListener(v -> copyReport());
+        panelContent.addView(copyButton, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        TextView instructions = new TextView(this);
+        instructions.setTextColor(Color.LTGRAY);
+        instructions.setTextSize(12);
+        instructions.setPadding(0, 8, 0, 4);
+        instructions.setText(
+                "ПРОВЕРЬ ВРУЧНУЮ\n" +
+                "1. Видно ли изображение с фронтальной камеры?\n" +
+                "2. Полностью ли помещается человек в кадр?\n" +
+                "3. Поверни телефон вертикально и горизонтально.\n" +
+                "4. Подвигайся перед камерой: изображение не должно зависать.\n" +
+                "5. Проверь, меняются ли Frames и FPS.\n\n" +
+                "Важно: эта сборка НЕ отслеживает тело и НЕ управляет 3D-персонажем. " +
+                "Она проверяет только камеру и тестовый запуск ONNX Runtime."
         );
-        root.addView(statusView, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        panelContent.addView(instructions);
+        panel.addView(panelContent);
+        root.addView(panel, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.42f));
+
         setContentView(root);
+        renderStatus();
         checkOnnxRuntime();
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
@@ -100,24 +139,25 @@ public final class MainActivity extends ComponentActivity {
                 OrtEnvironment environment = OrtEnvironment.getEnvironment();
                 String version = environment.getVersion();
                 String providers = OrtEnvironment.getAvailableProviders().toString();
-                onnxStatus = "ready • " + version + " • " + providers;
+                onnxStatus = "READY • " + version + " • providers=" + providers;
                 runIdentitySmokeTest(environment);
             } catch (Throwable error) {
                 onnxStatus = "ERROR • " + error.getClass().getSimpleName()
                         + ": " + String.valueOf(error.getMessage());
-                inferenceStatus = "not run";
+                inferenceStatus = "NOT RUN";
             }
+            mainHandler.post(this::renderStatus);
         });
     }
 
-    // Small embedded Identity graph: verifies session creation and real inference.
-    // It is a runtime smoke test only, not the InstantHMR model.
+    // Runtime smoke test only. This is not the InstantHMR model.
     private void runIdentitySmokeTest(OrtEnvironment environment) throws Exception {
         final String modelBase64 =
                 "CAgSDlN0aWNrbWFuTW90aW9uOlwKHwoBeBIBeRoNaWRlbnRpdHlfdGVzdCIISWRlbnRpdHkS" +
                 "F3N0aWNrbWFuX2lkZW50aXR5X2dyYXBoWg8KAXgSCgoICAESBAoCCAFiDwoBeRIKCggIARIE" +
                 "CgIIAUIECgAQDQ==";
         byte[] modelBytes = Base64.decode(modelBase64, Base64.DEFAULT);
+        long started = System.nanoTime();
         try (OrtSession.SessionOptions options = new OrtSession.SessionOptions();
              OrtSession session = environment.createSession(modelBytes, options);
              OnnxTensor input = OnnxTensor.createTensor(environment,
@@ -128,13 +168,25 @@ public final class MainActivity extends ComponentActivity {
                 if (result.size() != 1) {
                     throw new IllegalStateException("Expected one output, got " + result.size());
                 }
-                inferenceStatus = "PASS • Identity model executed";
+                Object value = result.get(0).getValue();
+                if (!(value instanceof float[]) || ((float[]) value).length != 1) {
+                    throw new IllegalStateException("Unexpected output type or shape: "
+                            + value.getClass().getSimpleName());
+                }
+                float actual = ((float[]) value)[0];
+                if (Math.abs(actual - 0.25f) > 0.0001f) {
+                    throw new IllegalStateException("Wrong output value: " + actual);
+                }
+                inferenceMs = (System.nanoTime() - started) / 1_000_000;
+                inferenceStatus = String.format(Locale.US,
+                        "PASS • output=%.2f • %.2f ms", actual, (double) inferenceMs);
             }
         }
     }
 
     private void startCamera() {
-        statusView.setText("INSTANTHMR • ANDROID TEST\nStarting camera…");
+        cameraStatus = "starting";
+        renderStatus();
         final com.google.common.util.concurrent.ListenableFuture<ProcessCameraProvider> future =
                 ProcessCameraProvider.getInstance(this);
 
@@ -158,20 +210,16 @@ public final class MainActivity extends ComponentActivity {
                 provider.unbindAll();
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA,
                         preview, analysis);
-
-                statusView.setText(
-                        "INSTANTHMR • ANDROID TEST\n" +
-                        "Camera: running (front)\n" +
-                        "Frames: waiting…\n" +
-                        "ONNX Runtime: " + onnxStatus + "\n" +
-                        "ONNX inference: " + inferenceStatus + "\n" +
-                        "InstantHMR model: not connected yet\n\n" +
-                        "No camera frames are uploaded."
-                );
+                cameraStatus = "RUNNING • front camera";
+                cameraError = "none";
+                testStartedAt = System.currentTimeMillis();
+                renderStatus();
                 startStats();
             } catch (Exception error) {
-                statusView.setText("Camera error: " + error.getClass().getSimpleName()
-                        + "\n" + String.valueOf(error.getMessage()));
+                cameraStatus = "ERROR";
+                cameraError = error.getClass().getSimpleName() + ": "
+                        + String.valueOf(error.getMessage());
+                renderStatus();
             }
         }, ContextCompat.getMainExecutor(this));
     }
@@ -183,22 +231,60 @@ public final class MainActivity extends ComponentActivity {
                 long frames = frameCount.get();
                 if (lastFpsTime != 0) {
                     double seconds = (now - lastFpsTime) / 1000.0;
-                    double fps = seconds > 0 ? (frames - lastFrameCount) / seconds : 0;
-                    statusView.setText(String.format(java.util.Locale.US,
-                            "INSTANTHMR • ANDROID TEST\n" +
-                            "Camera: running (front)\n" +
-                            "Analysis: %d×%d | rotation: %d°\n" +
-                            "Frames: %d | FPS: %.1f\n" +
-                            "ONNX Runtime: " + onnxStatus + "\n" +
-                            "ONNX inference: " + inferenceStatus + "\n" +
-                            "InstantHMR model: not connected yet\n\n" +
-                            "No camera frames are uploaded.", analysisWidth, analysisHeight, analysisRotation, frames, fps));
+                    currentFps = seconds > 0 ? (frames - lastFrameCount) / seconds : 0;
+                    if (currentFps > 0) {
+                        minFps = Math.min(minFps, currentFps);
+                        maxFps = Math.max(maxFps, currentFps);
+                    }
                 }
                 lastFpsTime = now;
                 lastFrameCount = frames;
+                renderStatus();
                 mainHandler.postDelayed(this, 1000);
             }
         });
+    }
+
+    private String buildReport() {
+        String orientation = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE ? "LANDSCAPE" : "PORTRAIT";
+        String displayRotation;
+        switch (getWindowManager().getDefaultDisplay().getRotation()) {
+            case Surface.ROTATION_90: displayRotation = "90"; break;
+            case Surface.ROTATION_180: displayRotation = "180"; break;
+            case Surface.ROTATION_270: displayRotation = "270"; break;
+            default: displayRotation = "0";
+        }
+        String min = Double.isInfinite(minFps) ? "--" : String.format(Locale.US, "%.1f", minFps);
+        long elapsed = testStartedAt == 0 ? 0 : (System.currentTimeMillis() - testStartedAt) / 1000;
+        return "STICKMAN MOTION • DIAGNOSTIC REPORT\n"
+                + "Device: " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
+                + "Android: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")\n"
+                + "Screen: " + orientation + " • display rotation " + displayRotation + "°\n"
+                + "Camera: " + cameraStatus + "\n"
+                + "Camera error: " + cameraError + "\n"
+                + "Analysis frame: " + analysisWidth + "x" + analysisHeight
+                + " • image rotation " + analysisRotation + "°\n"
+                + "Frames: " + frameCount.get() + "\n"
+                + String.format(Locale.US, "FPS current/min/max: %.1f / %s / %.1f\n",
+                        currentFps, min, maxFps)
+                + "Camera test duration: " + elapsed + " sec\n"
+                + "ONNX Runtime: " + onnxStatus + "\n"
+                + "ONNX test: " + inferenceStatus + "\n"
+                + "InstantHMR: NOT INSTALLED / NOT TESTED\n"
+                + "3D body tracking: NOT IMPLEMENTED IN THIS BUILD";
+    }
+
+    private void renderStatus() {
+        if (statusView != null) {
+            statusView.setText(buildReport());
+        }
+    }
+
+    private void copyReport() {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        clipboard.setPrimaryClip(ClipData.newPlainText("Stickman Motion diagnostic", buildReport()));
+        Toast.makeText(this, "Отчёт скопирован", Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -208,7 +294,9 @@ public final class MainActivity extends ComponentActivity {
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             startCamera();
         } else if (statusView != null) {
-            statusView.setText("Camera permission is required for this local test.");
+            cameraStatus = "PERMISSION DENIED";
+            cameraError = "Camera permission was not granted";
+            renderStatus();
         }
     }
 
