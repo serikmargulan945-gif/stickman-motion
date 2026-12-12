@@ -19,6 +19,8 @@ import androidx.camera.view.PreviewView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
+import ai.onnxruntime.OrtEnvironment;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
@@ -26,6 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class MainActivity extends ComponentActivity {
     private static final int CAMERA_PERMISSION_REQUEST = 41;
     private final ExecutorService cameraExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService diagnosticsExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final AtomicLong frameCount = new AtomicLong(0);
 
@@ -36,6 +39,7 @@ public final class MainActivity extends ComponentActivity {
     private volatile int analysisWidth = 0;
     private volatile int analysisHeight = 0;
     private volatile int analysisRotation = 0;
+    private volatile String onnxStatus = "checking runtime…";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,7 +66,7 @@ public final class MainActivity extends ComponentActivity {
                 "INSTANTHMR • ANDROID TEST\n" +
                 "Camera: waiting for permission\n" +
                 "Frames: 0 | FPS: --\n" +
-                "ONNX Runtime: included\n" +
+                "ONNX Runtime: " + onnxStatus + "\n" +
                 "InstantHMR model: not connected yet\n\n" +
                 "This test keeps camera frames on this device."
         );
@@ -70,6 +74,7 @@ public final class MainActivity extends ComponentActivity {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
         setContentView(root);
+        checkOnnxRuntime();
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
@@ -79,6 +84,20 @@ public final class MainActivity extends ComponentActivity {
                     new String[]{Manifest.permission.CAMERA},
                     CAMERA_PERMISSION_REQUEST);
         }
+    }
+
+    private void checkOnnxRuntime() {
+        diagnosticsExecutor.execute(() -> {
+            try {
+                OrtEnvironment environment = OrtEnvironment.getEnvironment();
+                String version = environment.getVersion();
+                String providers = OrtEnvironment.getAvailableProviders().toString();
+                onnxStatus = "ready • " + version + " • " + providers;
+            } catch (Throwable error) {
+                onnxStatus = "ERROR • " + error.getClass().getSimpleName()
+                        + ": " + String.valueOf(error.getMessage());
+            }
+        });
     }
 
     private void startCamera() {
@@ -111,7 +130,7 @@ public final class MainActivity extends ComponentActivity {
                         "INSTANTHMR • ANDROID TEST\n" +
                         "Camera: running (front)\n" +
                         "Frames: waiting…\n" +
-                        "ONNX Runtime: included\n" +
+                        "ONNX Runtime: " + onnxStatus + "\n" +
                         "InstantHMR model: not connected yet\n\n" +
                         "No camera frames are uploaded."
                 );
@@ -136,7 +155,7 @@ public final class MainActivity extends ComponentActivity {
                             "Camera: running (front)\n" +
                             "Analysis: %d×%d | rotation: %d°\n" +
                             "Frames: %d | FPS: %.1f\n" +
-                            "ONNX Runtime: included\n" +
+                            "ONNX Runtime: " + onnxStatus + "\n" +
                             "InstantHMR model: not connected yet\n\n" +
                             "No camera frames are uploaded.", analysisWidth, analysisHeight, analysisRotation, frames, fps));
                 }
@@ -163,5 +182,6 @@ public final class MainActivity extends ComponentActivity {
         super.onDestroy();
         mainHandler.removeCallbacksAndMessages(null);
         cameraExecutor.shutdown();
+        diagnosticsExecutor.shutdown();
     }
 }
