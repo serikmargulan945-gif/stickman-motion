@@ -7,6 +7,7 @@ This is an isolated native Android test app. It does not replace or modify the p
 - Opens the front camera using CameraX.
 - Keeps the camera preview visible in portrait or landscape.
 - Counts analyzed camera frames and reports approximate FPS.
+- Initialises ONNX Runtime on-device and displays its version and available execution providers.
 - Includes ONNX Runtime for Android as the inference runtime dependency.
 - Does not request internet permission; camera frames are not uploaded.
 - Does **not** run InstantHMR yet. The screen explicitly reports that the model is not connected.
@@ -45,6 +46,6 @@ The upstream code is Apache-2.0 except noted components. Model weights and `mhr-
 - [ ] Front camera preview appears.
 - [ ] FPS counter updates while camera is active.
 - [ ] Portrait and landscape layouts both work.
-- [ ] ONNX Runtime initialises successfully on the phone.
+- [ ] ONNX Runtime initialises successfully on the phone and displays its version/providers.
 - [ ] Model files are installed locally and inference runs.
 - [ ] End-to-end latency, memory, heat and stability are measured.
