@@ -46,7 +46,7 @@ public final class MainActivity extends ComponentActivity {
         root.setBackgroundColor(Color.rgb(18, 22, 29));
 
         previewView = new PreviewView(this);
-        // Prefer SurfaceView when supported; it usually avoids an extra texture copy.
+        // Use COMPATIBLE as the baseline; PERFORMANCE was slower in the phone test.
         previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
         previewView.setScaleType(PreviewView.ScaleType.FIT_CENTER);
         root.addView(previewView, new LinearLayout.LayoutParams(
@@ -134,6 +134,7 @@ public final class MainActivity extends ComponentActivity {
                     statusView.setText(String.format(java.util.Locale.US,
                             "INSTANTHMR • ANDROID TEST\n" +
                             "Camera: running (front)\n" +
+                            "Analysis: %d×%d | rotation: %d°\n" +
                             "Frames: %d | FPS: %.1f\n" +
                             "ONNX Runtime: included\n" +
                             "InstantHMR model: not connected yet\n\n" +
