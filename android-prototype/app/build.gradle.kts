@@ -13,6 +13,58 @@ android {
         versionCode = 1
         versionName = "0.1-camera-test"
     }
+
+    sourceSets.getByName("main").assets.srcDir(
+        layout.buildDirectory.dir("generated/pose-assets")
+    )
+}
+
+val poseModelFile = layout.buildDirectory.file(
+    "generated/pose-assets/pose_landmarker_lite.task"
+)
+val downloadPoseLandmarkerModel = tasks.register("downloadPoseLandmarkerModel") {
+    outputs.file(poseModelFile)
+    doLast {
+        val target = poseModelFile.get().asFile
+        val expectedSha256 = "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+        fun sha256(file: java.io.File): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+        target.parentFile.mkdirs()
+        if (target.isFile && sha256(target) == expectedSha256) {
+            return@doLast
+        }
+        target.delete()
+        val url = java.net.URL(
+            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
+        )
+        url.openConnection().apply {
+            connectTimeout = 20000
+            readTimeout = 60000
+        }.getInputStream().use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+        val actualSha256 = sha256(target)
+        if (actualSha256 != expectedSha256) {
+            target.delete()
+            throw GradleException(
+                "Pose Landmarker model SHA-256 mismatch: $actualSha256"
+            )
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(downloadPoseLandmarkerModel)
 }
 
 dependencies {
@@ -24,8 +76,10 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$cameraX")
     implementation("androidx.camera:camera-view:$cameraX")
 
-    // Runtime is included now; the InstantHMR model graphs will be added
-    // only after their exact inputs/outputs and licence are verified.
+    // MediaPipe provides a complete on-device 33-landmark pose baseline.
+    implementation("com.google.mediapipe:tasks-vision:1.2.3")
+
+    // Keep ONNX Runtime for the separately gated InstantHMR path.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 
     testImplementation("junit:junit:4.13.2")
