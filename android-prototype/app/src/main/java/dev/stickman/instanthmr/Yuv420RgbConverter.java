@@ -6,14 +6,28 @@ import java.nio.ByteBuffer;
 
 /**
  * Converts CameraX YUV_420_888 frames into tightly packed, upright RGB24.
- * The returned byte array is reused between frames; consume it before the next convert() call.
+ * A sample step greater than one reduces the output dimensions and CPU work.
+ * The returned byte array is reused; consume it before the next convert() call.
  */
 public final class Yuv420RgbConverter {
     private byte[] rgb = new byte[0];
     private int outputWidth;
     private int outputHeight;
+    private int sampleStep = 1;
 
     public byte[] convert(ImageProxy image) {
+        return convert(image, 1);
+    }
+
+    /**
+     * @param step sample every Nth source pixel in each dimension (1=full, 2=half width/height).
+     *             This is a fast diagnostic/detector image, not a substitute for a full-resolution
+     *             source crop when preparing the final 288x288 InstantHMR person input.
+     */
+    public byte[] convert(ImageProxy image, int step) {
+        if (step < 1 || step > 8) {
+            throw new IllegalArgumentException("Sample step must be between 1 and 8");
+        }
         if (image.getFormat() != android.graphics.ImageFormat.YUV_420_888) {
             throw new IllegalArgumentException("Expected YUV_420_888, got format=" + image.getFormat());
         }
@@ -37,8 +51,11 @@ public final class Yuv420RgbConverter {
             throw new IllegalArgumentException("Unsupported image rotation: " + rotation);
         }
 
-        outputWidth = (rotation == 90 || rotation == 270) ? cropHeight : cropWidth;
-        outputHeight = (rotation == 90 || rotation == 270) ? cropWidth : cropHeight;
+        int sampledWidth = (cropWidth + step - 1) / step;
+        int sampledHeight = (cropHeight + step - 1) / step;
+        outputWidth = (rotation == 90 || rotation == 270) ? sampledHeight : sampledWidth;
+        outputHeight = (rotation == 90 || rotation == 270) ? sampledWidth : sampledHeight;
+        sampleStep = step;
         int required = Math.multiplyExact(Math.multiplyExact(outputWidth, outputHeight), 3);
         if (rgb.length != required) {
             rgb = new byte[required];
@@ -57,14 +74,14 @@ public final class Yuv420RgbConverter {
         int uPixelStride = planes[1].getPixelStride();
         int vPixelStride = planes[2].getPixelStride();
 
-        for (int y = 0; y < cropHeight; y++) {
-            int sourceY = cropTop + y;
+        for (int outY = 0; outY < sampledHeight; outY++) {
+            int sourceY = cropTop + outY * step;
             int yRow = yBase + sourceY * yRowStride;
             int uvRowU = uBase + (sourceY >> 1) * uRowStride;
             int uvRowV = vBase + (sourceY >> 1) * vRowStride;
 
-            for (int x = 0; x < cropWidth; x++) {
-                int sourceX = cropLeft + x;
+            for (int outX = 0; outX < sampledWidth; outX++) {
+                int sourceX = cropLeft + outX * step;
                 int yy = yBuffer.get(yRow + sourceX * yPixelStride) & 0xff;
                 int uu = (uBuffer.get(uvRowU + (sourceX >> 1) * uPixelStride) & 0xff) - 128;
                 int vv = (vBuffer.get(uvRowV + (sourceX >> 1) * vPixelStride) & 0xff) - 128;
@@ -78,20 +95,20 @@ public final class Yuv420RgbConverter {
                 int destinationY;
                 switch (rotation) {
                     case 90:
-                        destinationX = cropHeight - 1 - y;
-                        destinationY = x;
+                        destinationX = sampledHeight - 1 - outY;
+                        destinationY = outX;
                         break;
                     case 180:
-                        destinationX = cropWidth - 1 - x;
-                        destinationY = cropHeight - 1 - y;
+                        destinationX = sampledWidth - 1 - outX;
+                        destinationY = sampledHeight - 1 - outY;
                         break;
                     case 270:
-                        destinationX = y;
-                        destinationY = cropWidth - 1 - x;
+                        destinationX = outY;
+                        destinationY = sampledWidth - 1 - outX;
                         break;
                     default:
-                        destinationX = x;
-                        destinationY = y;
+                        destinationX = outX;
+                        destinationY = outY;
                         break;
                 }
 
@@ -106,6 +123,7 @@ public final class Yuv420RgbConverter {
 
     public int getOutputWidth() { return outputWidth; }
     public int getOutputHeight() { return outputHeight; }
+    public int getSampleStep() { return sampleStep; }
 
     private static int clamp(int value) {
         return value < 0 ? 0 : Math.min(value, 255);
