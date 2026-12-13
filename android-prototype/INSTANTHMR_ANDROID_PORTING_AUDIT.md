@@ -7,7 +7,9 @@ Status: research/porting audit only. No InstantHMR weights or inference pipeline
 - Native Android Java app using CameraX front-camera preview and ImageAnalysis.
 - ONNX Runtime Android dependency is present.
 - Current diagnostic ONNX graph is a tiny Identity smoke test. A PASS only proves that ORT can create a session and execute a simple graph; it does not prove InstantHMR compatibility or acceleration.
-- The current camera analyzer converts YUV_420_888 to upright RGB24 using a 2x sampling step, records conversion timing, and closes each ImageProxy. It does not yet run person detection.
+- The current camera analyzer converts YUV_420_888 to upright RGB24 using a 2x sampling step, records conversion timing, and closes each ImageProxy. It does not yet run pose inference.
+- Added MediaPipe Tasks Vision 1.2.3 and a Gradle model-download task that verifies the Pose Landmarker Lite model SHA-256 before packaging it into generated assets. The model binary is not committed to Git.
+- Added `PoseLandmarkerEngine`, which wraps VIDEO-mode inference and copies 33 normalized landmarks, 33 relative-world landmarks, visibility values, and a landmark-derived normalized box. The wrapper is not yet connected to CameraX; no live inference or target-phone performance is claimed.
 - AndroidManifest currently requests CAMERA only and does not declare INTERNET.
 - The diagnostic APK is built on the isolated `experiment/instanthmr-android` branch. Do not merge to main until the user has reviewed and tested it.
 
@@ -55,7 +57,9 @@ Implement a bounded YUV_420_888 to RGB conversion, verify rotation/mirroring wit
 - Added a detector-output contract and `PersonBoxTracker`: it clips boxes to the frame, filters low-confidence/invalid detections, associates a single person between frames, smooths box jitter, and holds the last box briefly during a detector miss.
 - Added deterministic JVM tests for smoothing, clipping, confidence filtering, and short occlusion/missed-detection hold.
 - This is tracking logic only, not a person detector. No detector is connected to the camera yet.
-- Choose and validate a lightweight Android-compatible person detector. Do not assume the upstream Python RF-DETR package can be imported into Android. A temporary 2D pose tracker may supply a person box, but its landmarks must not be presented as the final 3D pose.
+- MediaPipe Pose Landmarker Lite is now integrated as a candidate single-person pose detector / 33-point baseline. Its landmark-derived box can feed the existing tracker after the live camera pipeline is connected.
+- Its 33-point relative-world output is not MHR70 and is not an absolute camera-space reconstruction. Do not label it as InstantHMR.
+- The Java wrapper is compile-gated in CI and is not yet connected to CameraX. Next, integrate it through a bounded background executor and measure end-to-end latency before mannequin work.
 
 ### Gate 3 — model files and metadata
 
