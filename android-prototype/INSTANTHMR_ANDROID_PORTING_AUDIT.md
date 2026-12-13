@@ -7,7 +7,7 @@ Status: research/porting audit only. No InstantHMR weights or inference pipeline
 - Native Android Java app using CameraX front-camera preview and ImageAnalysis.
 - ONNX Runtime Android dependency is present.
 - Current diagnostic ONNX graph is a tiny Identity smoke test. A PASS only proves that ORT can create a session and execute a simple graph; it does not prove InstantHMR compatibility or acceleration.
-- The current camera analyzer counts delivered frames and closes each ImageProxy. It does not yet convert YUV frames to RGB or run person detection.
+- The current camera analyzer converts YUV_420_888 to upright RGB24 using a 2x sampling step, records conversion timing, and closes each ImageProxy. It does not yet run person detection.
 - AndroidManifest currently requests CAMERA only and does not declare INTERNET.
 - The diagnostic APK is built on the isolated `experiment/instanthmr-android` branch. Do not merge to main until the user has reviewed and tested it.
 
@@ -52,7 +52,10 @@ Implement a bounded YUV_420_888 to RGB conversion, verify rotation/mirroring wit
 
 ### Gate 2 — person box
 
-Choose and validate a lightweight Android-compatible person detector. Do not assume the upstream Python RF-DETR package can be imported into Android. A temporary 2D pose tracker may supply a person box, but its landmarks must not be presented as the final 3D pose.
+- Added a detector-output contract and `PersonBoxTracker`: it clips boxes to the frame, filters low-confidence/invalid detections, associates a single person between frames, smooths box jitter, and holds the last box briefly during a detector miss.
+- Added deterministic JVM tests for smoothing, clipping, confidence filtering, and short occlusion/missed-detection hold.
+- This is tracking logic only, not a person detector. No detector is connected to the camera yet.
+- Choose and validate a lightweight Android-compatible person detector. Do not assume the upstream Python RF-DETR package can be imported into Android. A temporary 2D pose tracker may supply a person box, but its landmarks must not be presented as the final 3D pose.
 
 ### Gate 3 — model files and metadata
 
