@@ -47,6 +47,9 @@ public final class MainActivity extends ComponentActivity {
     private final ExecutorService diagnosticsExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final AtomicLong frameCount = new AtomicLong(0);
+    private final AtomicLong convertedFrameCount = new AtomicLong(0);
+    private final AtomicLong conversionErrorCount = new AtomicLong(0);
+    private final Yuv420RgbConverter rgbConverter = new Yuv420RgbConverter();
 
     private PreviewView previewView;
     private TextView statusView;
@@ -64,6 +67,15 @@ public final class MainActivity extends ComponentActivity {
     private volatile String onnxStatus = "checking…";
     private volatile String inferenceStatus = "waiting";
     private volatile long inferenceMs = -1;
+    private volatile int rgbWidth = 0;
+    private volatile int rgbHeight = 0;
+    private volatile int centerRed = 0;
+    private volatile int centerGreen = 0;
+    private volatile int centerBlue = 0;
+    private volatile double conversionMs = 0;
+    private volatile double maxConversionMs = 0;
+    private volatile double totalConversionMs = 0;
+    private volatile String conversionStatus = "waiting for camera frame";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -110,9 +122,10 @@ public final class MainActivity extends ComponentActivity {
                 "2. Полностью ли помещается человек в кадр?\n" +
                 "3. Поверни телефон вертикально и горизонтально.\n" +
                 "4. Подвигайся перед камерой: изображение не должно зависать.\n" +
-                "5. Проверь, меняются ли Frames и FPS.\n\n" +
+                "5. Проверь, меняются ли Frames и FPS.\n" +
+                "6. Убедись, что RGB frame не равен 0x0 и Conversion показывает PASS.\n\n" +
                 "Важно: эта сборка НЕ отслеживает тело и НЕ управляет 3D-персонажем. " +
-                "Она проверяет только камеру и тестовый запуск ONNX Runtime."
+                "Она проверяет камеру, преобразование YUV в RGB и тестовый запуск ONNX Runtime."
         );
         panelContent.addView(instructions);
         panel.addView(panelContent);
@@ -200,11 +213,34 @@ public final class MainActivity extends ComponentActivity {
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build();
                 analysis.setAnalyzer(cameraExecutor, image -> {
-                    analysisWidth = image.getWidth();
-                    analysisHeight = image.getHeight();
-                    analysisRotation = image.getImageInfo().getRotationDegrees();
-                    frameCount.incrementAndGet();
-                    image.close();
+                    long conversionStarted = System.nanoTime();
+                    try {
+                        analysisWidth = image.getWidth();
+                        analysisHeight = image.getHeight();
+                        analysisRotation = image.getImageInfo().getRotationDegrees();
+                        frameCount.incrementAndGet();
+
+                        // RGB24 is reused by the converter; this frame is diagnostic only.
+                        byte[] rgb = rgbConverter.convert(image);
+                        rgbWidth = rgbConverter.getOutputWidth();
+                        rgbHeight = rgbConverter.getOutputHeight();
+                        int center = ((rgbHeight / 2) * rgbWidth + (rgbWidth / 2)) * 3;
+                        centerRed = rgb[center] & 0xff;
+                        centerGreen = rgb[center + 1] & 0xff;
+                        centerBlue = rgb[center + 2] & 0xff;
+
+                        conversionMs = (System.nanoTime() - conversionStarted) / 1_000_000.0;
+                        maxConversionMs = Math.max(maxConversionMs, conversionMs);
+                        totalConversionMs += conversionMs;
+                        convertedFrameCount.incrementAndGet();
+                        conversionStatus = "PASS • YUV_420_888 → upright RGB24";
+                    } catch (Throwable error) {
+                        conversionErrorCount.incrementAndGet();
+                        conversionStatus = "ERROR • " + error.getClass().getSimpleName()
+                                + ": " + String.valueOf(error.getMessage());
+                    } finally {
+                        image.close();
+                    }
                 });
 
                 provider.unbindAll();
@@ -265,7 +301,13 @@ public final class MainActivity extends ComponentActivity {
                 + "Camera error: " + cameraError + "\n"
                 + "Analysis frame: " + analysisWidth + "x" + analysisHeight
                 + " • image rotation " + analysisRotation + "°\n"
-                + "Frames: " + frameCount.get() + "\n"
+                + "Frames received/converted: " + frameCount.get() + " / " + convertedFrameCount.get() + "\n"
+                + "RGB frame: " + rgbWidth + "x" + rgbHeight + " • center RGB=" + centerRed + "," + centerGreen + "," + centerBlue + "\n"
+                + String.format(Locale.US, "YUV→RGB: %.2f ms current / %.2f ms max / %.2f ms avg • errors=%d\n",
+                        conversionMs, maxConversionMs,
+                        convertedFrameCount.get() == 0 ? 0 : totalConversionMs / convertedFrameCount.get(),
+                        conversionErrorCount.get())
+                + "Conversion: " + conversionStatus + "\n"
                 + String.format(Locale.US, "FPS current/min/max: %.1f / %s / %.1f\n",
                         currentFps, min, maxFps)
                 + "Camera test duration: " + elapsed + " sec\n"
