@@ -221,7 +221,7 @@ public final class MainActivity extends ComponentActivity {
                         frameCount.incrementAndGet();
 
                         // RGB24 is reused by the converter; this frame is diagnostic only.
-                        byte[] rgb = rgbConverter.convert(image);
+                        byte[] rgb = rgbConverter.convert(image, 2);
                         rgbWidth = rgbConverter.getOutputWidth();
                         rgbHeight = rgbConverter.getOutputHeight();
                         int center = ((rgbHeight / 2) * rgbWidth + (rgbWidth / 2)) * 3;
@@ -302,7 +302,7 @@ public final class MainActivity extends ComponentActivity {
                 + "Analysis frame: " + analysisWidth + "x" + analysisHeight
                 + " • image rotation " + analysisRotation + "°\n"
                 + "Frames received/converted: " + frameCount.get() + " / " + convertedFrameCount.get() + "\n"
-                + "RGB frame: " + rgbWidth + "x" + rgbHeight + " • center RGB=" + centerRed + "," + centerGreen + "," + centerBlue + "\n"
+                + "RGB frame (2x downsampled): " + rgbWidth + "x" + rgbHeight + " • center RGB=" + centerRed + "," + centerGreen + "," + centerBlue + "\n"
                 + String.format(Locale.US, "YUV→RGB: %.2f ms current / %.2f ms max / %.2f ms avg • errors=%d\n",
                         conversionMs, maxConversionMs,
                         convertedFrameCount.get() == 0 ? 0 : totalConversionMs / convertedFrameCount.get(),
