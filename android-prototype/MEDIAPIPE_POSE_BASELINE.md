@@ -1,10 +1,10 @@
-# MediaPipe Pose Landmarker baseline evaluation
+# MediaPipe Pose Landmarker baseline
 
-Status: evaluated as a practical on-device baseline; not yet integrated into the Android app.
+Status: Android dependency, verified model download, and Java inference wrapper are now added on the experimental branch. The wrapper is not yet connected to CameraX and has not been run on the target phone.
 
-## Why evaluate it
+## Why this baseline
 
-InstantHMR is still the intended higher-detail 3D reconstruction path, but its released weights use a separate SAM License that needs a careful product-use review. MediaPipe Pose Landmarker Lite offers a lower-risk way to get an actual on-device 3D pose pipeline running while that review remains open.
+InstantHMR remains a possible higher-detail 3D reconstruction path, but its released weights use a separate SAM License that needs a careful product-use review. MediaPipe Pose Landmarker Lite provides an on-device 33-point pose baseline while that review remains open.
 
 ## Verified model contract
 
@@ -13,28 +13,36 @@ InstantHMR is still the intended higher-detail 3D reconstruction path, but its r
 - SHA-256: `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`.
 - Model card reports Apache-2.0.
 - Bundle contains a person pose detector and a pose-landmark model.
-- Outputs include 33 screen-space landmarks, 33 3D world landmarks, pose presence, and a foreground segmentation mask.
-- World landmarks are relative to a hip-centered origin and should not be treated as absolute camera-space body measurements.
-- The model card lists single-person use and notes limitations for multiple people, distant people, and frames where the head is not visible.
+- Outputs include 33 screen-space landmarks and 33 3D world landmarks.
+- World landmarks are relative to a hip-centered origin; they are not absolute camera-space body measurements.
+- This is not InstantHMR and does not produce the MHR-70 skeleton or a dense body mesh.
 
-## Proposed role in this project
+## Added to the Android branch
 
-1. Use Pose Landmarker Lite as the first live 3D pose baseline on Android.
-2. Use its detected pose landmarks to generate a person box and feed the existing box tracker / crop diagnostics.
-3. Drive a basic mannequin from the 33 world landmarks, with confidence-aware filtering.
-4. Keep the InstantHMR path separate for later comparison, only after the complete SAM License and intended game use are reviewed.
-5. Do not claim 70-joint MHR output or detailed finger articulation from this 33-landmark baseline.
+- Pinned dependency: `com.google.mediapipe:tasks-vision:1.2.3`.
+- Gradle task downloads the official Lite model into generated build assets and verifies the SHA-256. The binary is not committed to Git.
+- `PoseLandmarkerEngine` initializes the model in VIDEO mode, accepts upright/unmirrored bitmaps, enforces increasing timestamps, and copies the first detected pose into plain Java arrays before releasing the MPImage.
+- Output contains 33 normalized x/y/z triples, 33 relative-world x/y/z triples, per-landmark visibility, and normalized bounds derived from visible landmarks.
+- The engine must be called from a background executor. It is currently not connected to the camera analyzer; no live inference or phone performance is claimed.
 
-## Integration notes
+## Next integration steps
 
-- Official Android setup uses `com.google.mediapipe:tasks-vision` and a `.task` model asset.
-- Use a pinned library version and a pinned model URL + SHA-256; do not use `latest.release` in a reproducible build.
-- Run inference on a dedicated executor or MediaPipe live-stream mode; never block the UI thread.
-- Preserve one coordinate convention for unmirrored analysis frames and preview display transforms.
-- Measure model initialization time, inference latency, sustained FPS, and dropped frames on the target phone before selecting Lite, Full, or Heavy.
+1. Verify the dependency, model download/hash task, Java API, and APK build in CI.
+2. Connect inference through a bounded background pipeline without blocking CameraX or the UI.
+3. Feed landmark-derived person bounds into `PersonBoxTracker`.
+4. Add confidence-aware temporal filtering and map the 33-point skeleton to a basic mannequin rig.
+5. Measure model initialization, inference latency, sustained FPS, and dropped frames on the actual phone.
+
+## Limitations
+
+- MediaPipe Pose Landmarker is designed for a single-person pose baseline; occluded joints are estimates.
+- World landmarks are relative to the hip-centered origin and cannot be treated as calibrated absolute depth.
+- The 33-point skeleton does not include detailed finger articulation.
+- Preserve unmirrored model input; apply mirroring only in the preview/rendering transform.
 
 ## Sources checked
 
 - Google AI Edge Pose Landmarker documentation: https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker
-- Official MediaPipe Android sample and model-download script: https://github.com/google-ai-edge/mediapipe-samples/tree/main/examples/pose_landmarker/android
-- Model card and artifact hash: https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite
+- Java API reference: https://developers.google.com/edge/api/mediapipe/java/com/google/mediapipe/tasks/vision/poselandmarker/PoseLandmarker
+- Official MediaPipe Android sample: https://github.com/google-ai-edge/mediapipe-samples/tree/main/examples/pose_landmarker/android
+- Model card: https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite
