@@ -45,6 +45,7 @@ The displayed FPS is the ImageAnalysis delivery rate. It is not a measurement of
 - Added `PersonCropPreprocessor` to create a padded square RGB crop from a person bounding box and convert that crop to ImageNet-normalized float32 NCHW data.
 - The crop utility is not connected to a detector or ONNX model yet. Its affine sampling must still be compared against the upstream implementation with deterministic reference frames before it is treated as model-equivalent.
 - The front-camera analysis input remains unmirrored. Any preview mirror transform must be applied consistently to displayed landmarks, not silently to model input.
+- Added JVM unit tests for crop centering and geometry, zero-padding outside frame bounds, RGB-to-ImageNet NCHW channel ordering/normalization, and invalid input rejection. CI now runs `testDebugUnitTest` before assembling the debug APK.
 
 ### Stage C — person box
 
