@@ -27,4 +27,6 @@ dependencies {
     // Runtime is included now; the InstantHMR model graphs will be added
     // only after their exact inputs/outputs and licence are verified.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+
+    testImplementation("junit:junit:4.13.2")
 }
