@@ -7,10 +7,12 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.Surface;
 import android.widget.Button;
@@ -35,6 +37,9 @@ import ai.onnxruntime.OrtSession;
 import android.util.Base64;
 import java.nio.FloatBuffer;
 import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -50,6 +55,12 @@ public final class MainActivity extends ComponentActivity {
     private final AtomicLong convertedFrameCount = new AtomicLong(0);
     private final AtomicLong conversionErrorCount = new AtomicLong(0);
     private final Yuv420RgbConverter rgbConverter = new Yuv420RgbConverter();
+    private final PersonBoxTracker personBoxTracker = new PersonBoxTracker();
+    private PoseLandmarkerEngine poseEngine;
+    private long analyzedPoseFrames = 0;
+    private volatile String poseStatus = "NOT INITIALIZED";
+    private volatile int poseLandmarkCount = 0;
+    private volatile String trackedPerson = "none";
 
     private PreviewView previewView;
     private TextView statusView;
@@ -234,6 +245,7 @@ public final class MainActivity extends ComponentActivity {
                         totalConversionMs += conversionMs;
                         convertedFrameCount.incrementAndGet();
                         conversionStatus = "PASS • YUV_420_888 → upright RGB24";
+                        if ((frameCount.get() % 3) == 0) analyzePose(rgb, rgbWidth, rgbHeight);
                     } catch (Throwable error) {
                         conversionErrorCount.incrementAndGet();
                         conversionStatus = "ERROR • " + error.getClass().getSimpleName()
@@ -258,6 +270,58 @@ public final class MainActivity extends ComponentActivity {
                 renderStatus();
             }
         }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void analyzePose(byte[] rgb, int width, int height) {
+        long timestampMs = SystemClock.elapsedRealtime();
+        Bitmap bitmap = null;
+        try {
+            if (poseEngine == null) {
+                poseStatus = "INITIALIZING";
+                poseEngine = new PoseLandmarkerEngine(getApplicationContext());
+            }
+            int[] pixels = new int[width * height];
+            for (int i = 0, p = 0; i < pixels.length; i++, p += 3) {
+                int red = rgb[p] & 0xff;
+                int green = rgb[p + 1] & 0xff;
+                int blue = rgb[p + 2] & 0xff;
+                pixels[i] = 0xff000000 | (red << 16) | (green << 8) | blue;
+            }
+            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            bitmap.setPixels(pixels, 0, width, 0, 0, width, height);
+            PoseLandmarkerEngine.PoseFrame pose = poseEngine.detectVideoFrame(bitmap, timestampMs);
+            analyzedPoseFrames++;
+            if (pose == null) {
+                poseLandmarkCount = 0;
+                personBoxTracker.update(Collections.emptyList(), width, height, timestampMs);
+                trackedPerson = "not detected";
+                poseStatus = "READY • no pose in current frame";
+                return;
+            }
+            poseLandmarkCount = PoseLandmarkerEngine.LANDMARK_COUNT;
+            float sum = 0f;
+            int count = 0;
+            for (float visibility : pose.visibility) {
+                if (Float.isFinite(visibility)) { sum += visibility; count++; }
+            }
+            float confidence = count == 0 ? 0f : sum / count;
+            List<PersonBoxTracker.Detection> detections = new ArrayList<>();
+            detections.add(new PersonBoxTracker.Detection(pose.left * width, pose.top * height,
+                    pose.right * width, pose.bottom * height, confidence));
+            PersonBoxTracker.TrackResult track = personBoxTracker.update(detections, width, height, timestampMs);
+            trackedPerson = track == null ? "not tracked" : String.format(Locale.US,
+                    "%.0f%% confidence • %.0fx%.0f px%s", track.confidence * 100f,
+                    track.width(), track.height(), track.fresh ? "" : " • held");
+            poseStatus = "PASS • 33 screen + 33 world landmarks";
+        } catch (Throwable error) {
+            poseStatus = "ERROR • " + error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage());
+            if (poseEngine != null) {
+                try { poseEngine.close(); } catch (Throwable ignored) { }
+                poseEngine = null;
+            }
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+        }
     }
 
     private void startStats() {
@@ -313,8 +377,11 @@ public final class MainActivity extends ComponentActivity {
                 + "Camera test duration: " + elapsed + " sec\n"
                 + "ONNX Runtime: " + onnxStatus + "\n"
                 + "ONNX test: " + inferenceStatus + "\n"
+                + "Pose Landmarker Lite: " + poseStatus + "\n"
+                + "Pose inference frames: " + analyzedPoseFrames + " • landmarks=" + poseLandmarkCount + "\n"
+                + "Tracked person: " + trackedPerson + "\n"
                 + "InstantHMR: NOT INSTALLED / NOT TESTED\n"
-                + "3D body tracking: NOT IMPLEMENTED IN THIS BUILD";
+                + "3D mannequin rig: NOT IMPLEMENTED";
     }
 
     private void renderStatus() {
@@ -346,6 +413,7 @@ public final class MainActivity extends ComponentActivity {
     protected void onDestroy() {
         super.onDestroy();
         mainHandler.removeCallbacksAndMessages(null);
+        if (poseEngine != null) { try { poseEngine.close(); } catch (Throwable ignored) { } poseEngine = null; }
         cameraExecutor.shutdown();
         diagnosticsExecutor.shutdown();
     }
