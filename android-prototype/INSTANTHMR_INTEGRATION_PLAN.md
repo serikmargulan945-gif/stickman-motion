@@ -38,6 +38,14 @@ The displayed FPS is the ImageAnalysis delivery rate. It is not a measurement of
 - Keep the model input unmirrored; mirror only the visual preview if needed, so left/right joint semantics remain consistent.
 - Add a repeatable test frame path before live inference is enabled.
 
+### Stage B — frame preparation (partially implemented)
+
+- CameraX YUV_420_888 frames are converted to upright RGB24 on the analysis executor.
+- The diagnostic analyzer currently samples every second source pixel in each dimension to reduce conversion work. This is a performance-oriented intermediate frame, not the final model crop.
+- Added `PersonCropPreprocessor` to create a padded square RGB crop from a person bounding box and convert that crop to ImageNet-normalized float32 NCHW data.
+- The crop utility is not connected to a detector or ONNX model yet. Its affine sampling must still be compared against the upstream implementation with deterministic reference frames before it is treated as model-equivalent.
+- The front-camera analysis input remains unmirrored. Any preview mirror transform must be applied consistently to displayed landmarks, not silently to model input.
+
 ### Stage C — person box
 
 InstantHMR expects a person bounding box; it is not a raw-camera-to-pose model by itself. Evaluate an on-device single-person detector suitable for Android. Reuse the existing pose tracker only as a temporary source of a person box if necessary; do not treat its 2D landmarks as the final 3D result. Avoid porting the upstream Python RF-DETR demo unchanged into Android.
