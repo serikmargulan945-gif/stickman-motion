@@ -95,6 +95,30 @@ public final class PersonCropPreprocessor {
                 left, top, side, centerX, centerY, boxWidth, boxHeight);
     }
 
+    /**
+     * Converts an RGB crop to ImageNet-normalized float32 NCHW data:
+     * [3, height, width]. Add the batch dimension when creating the ONNX tensor.
+     */
+    public static float[] toImageNetNchw(CropResult crop) {
+        if (crop == null || crop.rgb == null) {
+            throw new IllegalArgumentException("Crop result is null");
+        }
+        int pixels = Math.multiplyExact(crop.width, crop.height);
+        if (crop.rgb.length < pixels * 3) {
+            throw new IllegalArgumentException("Crop RGB buffer is incomplete");
+        }
+        float[] chw = new float[pixels * 3];
+        final float[] mean = {0.485f, 0.456f, 0.406f};
+        final float[] std = {0.229f, 0.224f, 0.225f};
+        for (int i = 0; i < pixels; i++) {
+            int src = i * 3;
+            chw[i] = (((crop.rgb[src] & 0xff) / 255.0f) - mean[0]) / std[0];
+            chw[pixels + i] = (((crop.rgb[src + 1] & 0xff) / 255.0f) - mean[1]) / std[1];
+            chw[pixels * 2 + i] = (((crop.rgb[src + 2] & 0xff) / 255.0f) - mean[2]) / std[2];
+        }
+        return chw;
+    }
+
     private static int sample(
             byte[] rgb, int width, int height, int x, int y, int channel
     ) {
