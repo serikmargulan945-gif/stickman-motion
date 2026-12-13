@@ -36,7 +36,7 @@ public class PersonCropPreprocessorTest {
         byte[] frame = new byte[] {
                 10, 20, 30, 40, 50, 60,
                 70, 80, 90, 100, 110, 120,
-                130, 140, 150, 160, 170, 180
+                (byte) 130, (byte) 140, (byte) 150, (byte) 160, (byte) 170, (byte) 180
         };
 
         PersonCropPreprocessor.CropResult crop =
