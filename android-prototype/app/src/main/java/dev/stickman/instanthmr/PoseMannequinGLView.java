@@ -158,28 +158,36 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         }
 
         private void drawHandsAndFeet() {
-            // Add simple palm volumes between wrists and index-finger bases.
-            if (valid(15) && valid(19)) {
-                drawMidpointVolume(15, 19, 0.070f, 0.045f, 0.085f);
-            }
-            if (valid(16) && valid(20)) {
-                drawMidpointVolume(16, 20, 0.070f, 0.045f, 0.085f);
-            }
-            // Feet extend from ankle toward the foot-index landmark.
-            if (valid(27) && valid(31)) {
-                drawMidpointVolume(27, 31, 0.085f, 0.045f, 0.135f);
-            }
-            if (valid(28) && valid(32)) {
-                drawMidpointVolume(28, 32, 0.085f, 0.045f, 0.135f);
-            }
+            // Palm and foot ellipsoids follow their measured landmark direction.
+            if (valid(15) && valid(19)) drawOrientedVolume(15, 19, 0.060f, 0.055f, 0.035f);
+            if (valid(16) && valid(20)) drawOrientedVolume(16, 20, 0.060f, 0.055f, 0.035f);
+            if (valid(27) && valid(31)) drawOrientedVolume(27, 31, 0.075f, 0.105f, 0.045f);
+            if (valid(28) && valid(32)) drawOrientedVolume(28, 32, 0.075f, 0.105f, 0.045f);
         }
 
-        private void drawMidpointVolume(int a, int b, float sx, float sy, float sz) {
+        private void drawOrientedVolume(int a, int b, float radius, float halfLength,
+                                        float depth) {
             int ao = a * 3, bo = b * 3;
-            drawSphere((points[ao] + points[bo]) * 0.5f,
-                    (points[ao+1] + points[bo+1]) * 0.5f,
-                    (points[ao+2] + points[bo+2]) * 0.5f,
-                    sx, sy, sz, 0.72f, 0.84f, 0.96f, 1f);
+            float ax = points[ao], ay = points[ao+1], az = points[ao+2];
+            float bx = points[bo], by = points[bo+1], bz = points[bo+2];
+            float dx = bx - ax, dy = by - ay, dz = bz - az;
+            float length = (float)Math.sqrt(dx*dx + dy*dy + dz*dz);
+            if (!Float.isFinite(length) || length < 0.015f) return;
+
+            Matrix.setIdentityM(model, 0);
+            Matrix.translateM(model, 0, (ax+bx)*0.5f, (ay+by)*0.5f, (az+bz)*0.5f);
+            float axisX = dz, axisZ = -dx;
+            float axisLength = (float)Math.sqrt(axisX*axisX + axisZ*axisZ);
+            if (axisLength > 0.0001f) {
+                float dot = Math.max(-1f, Math.min(1f, dy / length));
+                Matrix.rotateM(model, 0, (float)Math.toDegrees(Math.acos(dot)),
+                        axisX/axisLength, 0f, axisZ/axisLength);
+            } else if (dy < 0f) {
+                Matrix.rotateM(model, 0, 180f, 1f, 0f, 0f);
+            }
+            Matrix.scaleM(model, 0, radius, Math.max(halfLength, length * 0.5f),
+                    depth);
+            drawMesh(sphere, 0.72f, 0.84f, 0.96f, 1f);
         }
 
         private void drawHeadAndNeck() {
