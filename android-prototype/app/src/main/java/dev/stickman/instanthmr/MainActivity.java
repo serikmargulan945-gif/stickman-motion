@@ -137,8 +137,10 @@ public final class MainActivity extends ComponentActivity {
 
         poseOverlayView = new PoseOverlayView(this);
         poseOverlayView.setMirrorX(true);
-        previewContainer.addView(poseOverlayView, new FrameLayout.LayoutParams(
-                cameraWidth, cameraHeight, Gravity.END | Gravity.TOP));
+        FrameLayout.LayoutParams cameraOverlayParams = new FrameLayout.LayoutParams(
+                cameraWidth, cameraHeight, Gravity.END | Gravity.TOP);
+        cameraOverlayParams.setMargins(cameraMargin, cameraMargin, cameraMargin, cameraMargin);
+        previewContainer.addView(poseOverlayView, cameraOverlayParams);
         root.addView(previewContainer, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
