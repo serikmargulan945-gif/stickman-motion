@@ -68,6 +68,9 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         private Mesh cylinder;
         private Mesh torsoMesh;
         private Mesh limbMesh;
+        private float smoothedHeadRoll;
+        private float smoothedHeadYaw;
+        private boolean hasSmoothedHeadRotation;
 
         void setPose(float[] world, float[] visible) {
             if (world == null || world.length != 99 || visible == null || visible.length != 33) {
@@ -83,6 +86,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             hasPose = false;
             incomingWorld = null;
             incomingVisibility = null;
+            hasSmoothedHeadRotation = false;
         }
 
         @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
@@ -284,10 +288,20 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                     headYaw = Math.max(-28f, Math.min(28f, normalizedOffset * 55f));
                 }
             }
+            // Smooth small frame-to-frame landmark noise without making deliberate
+            // head turns feel sluggish. Angles are wrapped to avoid 360-degree jumps.
+            if (!hasSmoothedHeadRotation) {
+                smoothedHeadRoll = headRoll;
+                smoothedHeadYaw = headYaw;
+                hasSmoothedHeadRotation = true;
+            } else {
+                smoothedHeadRoll = smoothAngle(smoothedHeadRoll, headRoll, 0.38f);
+                smoothedHeadYaw = smoothAngle(smoothedHeadYaw, headYaw, 0.38f);
+            }
             Matrix.setIdentityM(model, 0);
             Matrix.translateM(model, 0, hx, hy, hz);
-            Matrix.rotateM(model, 0, headRoll, 0f, 0f, 1f);
-            Matrix.rotateM(model, 0, headYaw, 0f, 1f, 0f);
+            Matrix.rotateM(model, 0, smoothedHeadRoll, 0f, 0f, 1f);
+            Matrix.rotateM(model, 0, smoothedHeadYaw, 0f, 1f, 0f);
             Matrix.scaleM(model, 0, 0.17f, 0.22f, 0.16f);
             drawMesh(sphere, 0.84f, 0.68f, 0.46f, 1f);
 
@@ -299,6 +313,11 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 drawBoneBetween(sx, sy, sz, hx, neckTopY, hz,
                         0.075f, 0.12f, 0.67f, 0.47f, 0.27f);
             }
+        }
+
+        private float smoothAngle(float current, float target, float alpha) {
+            float delta = ((target - current + 540f) % 360f) - 180f;
+            return current + delta * alpha;
         }
 
         private float distance(float ax, float ay, float az,
