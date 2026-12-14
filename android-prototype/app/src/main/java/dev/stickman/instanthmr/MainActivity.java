@@ -378,6 +378,7 @@ public final class MainActivity extends ComponentActivity {
             poseLandmarkCount = PoseLandmarkerEngine.LANDMARK_COUNT;
             poseSmoother.update(pose.normalizedXyz, pose.worldXyz, pose.visibility, timestampMs);
             float[] smoothScreen = poseSmoother.screen();
+            float[] smoothWorld = poseSmoother.world();
             float[] smoothVisibility = poseSmoother.visibility();
 
             float sum = 0f;
