@@ -36,7 +36,9 @@ public final class PoseWorldMapper {
             float x = worldXyz[offset], y = worldXyz[offset + 1], z = worldXyz[offset + 2];
             if (Float.isFinite(x) && Float.isFinite(y) && Float.isFinite(z)) {
                 output[offset] = (x - hipX) * scale;
-                output[offset + 1] = (y - hipY) * scale;
+                // MediaPipe world Y is opposite to the mannequin's OpenGL up axis.
+                // Flip it so the head is above the hips and the feet point down.
+                output[offset + 1] = (hipY - y) * scale;
                 output[offset + 2] = (z - hipZ) * scale;
             } else {
                 output[offset] = Float.NaN;
