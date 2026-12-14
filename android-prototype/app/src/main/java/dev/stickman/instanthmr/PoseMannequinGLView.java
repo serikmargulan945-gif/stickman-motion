@@ -123,22 +123,45 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             // The nose is a facial point and placing the skull there makes the head look low.
             drawHeadAndNeck();
 
-            // Core body volumes.
+            // Overlapping pose-driven volumes form one continuous chest, waist and pelvis.
             if (valid(11) && valid(12) && valid(23) && valid(24)) {
-                float sx = (points[33] + points[36]) * 0.5f;
-                float sy = (points[34] + points[37]) * 0.5f;
-                float sz = (points[35] + points[38]) * 0.5f;
-                float hx = (points[69] + points[72]) * 0.5f;
-                float hy = (points[70] + points[73]) * 0.5f;
-                float hz = (points[71] + points[74]) * 0.5f;
-                drawOrientedEllipsoidBetween(sx, sy, sz, hx, hy, hz,
-                        0.25f, 0.15f, 0.12f, 0.48f, 0.88f);
-                drawSphere(hx, hy, hz, 0.23f, 0.15f, 0.15f,
-                        0.10f, 0.34f, 0.66f, 1f);
+                float lx = points[33], ly = points[34], lz = points[35];
+                float rx = points[36], ry = points[37], rz = points[38];
+                float lhipX = points[69], lhipY = points[70], lhipZ = points[71];
+                float rhipX = points[72], rhipY = points[73], rhipZ = points[74];
+                float sx = (lx + rx) * 0.5f;
+                float sy = (ly + ry) * 0.5f;
+                float sz = (lz + rz) * 0.5f;
+                float hx = (lhipX + rhipX) * 0.5f;
+                float hy = (lhipY + rhipY) * 0.5f;
+                float hz = (lhipZ + rhipZ) * 0.5f;
+                float shoulderSpan = distance(lx, ly, lz, rx, ry, rz);
+                float hipSpan = distance(lhipX, lhipY, lhipZ, rhipX, rhipY, rhipZ);
+                float torsoWidth = MannequinProportions.torsoHalfWidth(shoulderSpan);
+                float torsoDepth = torsoWidth * 0.58f;
+                float waistX = sx + (hx - sx) * 0.48f;
+                float waistY = sy + (hy - sy) * 0.48f;
+                float waistZ = sz + (hz - sz) * 0.48f;
+
+                // Upper chest tapers into a narrower waist; both volumes overlap softly.
+                drawOrientedEllipsoidBetween(sx, sy, sz, waistX, waistY, waistZ,
+                        torsoWidth, torsoDepth, 0.16f, 0.58f, 0.91f);
+                drawOrientedEllipsoidBetween(waistX, waistY, waistZ, hx, hy, hz,
+                        torsoWidth * 0.78f, torsoDepth * 0.88f,
+                        0.16f, 0.58f, 0.91f);
+
+                // A crosswise pelvis volume follows the actual hip span.
+                if (hipSpan > 0.015f) {
+                    drawOrientedEllipsoidBetween(lhipX, lhipY, lhipZ,
+                            rhipX, rhipY, rhipZ,
+                            0.14f, 0.13f, 0.16f, 0.58f, 0.91f);
+                }
             }
 
             for (int[] link : LINKS) {
                 int a = link[0], b = link[1];
+                // The torso and pelvis are rendered as continuous volumes above.
+                if ((a == 11 && b == 23) || (a == 12 && b == 24) || (a == 23 && b == 24)) continue;
                 if (valid(a) && valid(b)) {
                     float radius = MannequinProportions.boneRadius(a, b);
                     drawBone(a, b, radius, 0.16f, 0.58f, 0.92f, 1f);
@@ -146,7 +169,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             }
             drawHandsAndFeet();
 
-            int[] bodyJoints = {11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32};
+            int[] bodyJoints = {13,14,15,16,25,26,27,28,29,30,31,32};
             for (int index : bodyJoints) {
                 if (valid(index)) {
                     int o = index * 3;
@@ -221,6 +244,12 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 drawBoneBetween(sx, sy, sz, hx, neckTopY, hz,
                         0.075f, 0.12f, 0.48f, 0.88f, 1f);
             }
+        }
+
+        private float distance(float ax, float ay, float az,
+                               float bx, float by, float bz) {
+            float dx = bx - ax, dy = by - ay, dz = bz - az;
+            return (float)Math.sqrt(dx * dx + dy * dy + dz * dz);
         }
 
         private boolean valid(int index) {
