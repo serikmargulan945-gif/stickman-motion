@@ -11,6 +11,7 @@ This is an isolated native Android prototype. It does not replace or modify the 
 - Limits inference to one pending frame so slow inference does not build an unbounded queue.
 - Extracts 33 screen-space and 33 relative world-space landmarks for one person.
 - Draws the filtered Pose-33 skeleton over the camera preview.
+- Renders a live OpenGL ES 2.0 3D mannequin in a small picture-in-picture panel, driven by hip-relative world landmarks (head, torso, limbs and joint volumes).
 - Applies a visibility-aware, time-aware EMA filter to reduce landmark jitter and resets after a long tracking gap.
 - Displays camera, conversion, FPS, pose and ONNX Runtime diagnostics; the report can be copied from the app.
 - Runs an ONNX Runtime identity smoke test only. This is not the InstantHMR network.
@@ -18,7 +19,7 @@ This is an isolated native Android prototype. It does not replace or modify the 
 
 ## Important limitations
 
-- The current Android app is a 2D pose-tracking prototype. It does not yet contain a full 3D mannequin, a humanoid rig, or motion retargeting.
+- The Android app now contains a basic procedural 3D mannequin preview driven by Pose-33 world landmarks. It is not yet a production humanoid rig, a skinned character, or full-body surface reconstruction.
 - Pose Landmarker Lite is a 33-point single-person tracker, not InstantHMR/MHR. Its world landmarks are hip-relative estimates, not absolute camera-space measurements.
 - A single front camera cannot directly observe body parts hidden behind the torso; occluded joints are estimated and may be inaccurate.
 - Preview/overlay alignment is based on an upright image and FIT_CENTER geometry. It still needs verification on the target phone in both orientations.
@@ -38,8 +39,8 @@ The workflow runs JVM unit tests, builds the debug APK and uploads the artifact.
 ## Next engineering stage
 
 1. Verify camera-to-overlay alignment on the target phone in portrait and landscape.
-2. Add a stable 3D mannequin renderer and map Pose-33 joints to a humanoid rig.
-3. Validate full-body tracking and limb motion before adding higher-cost 3D reconstruction.
+2. Validate 3D mannequin proportions, depth direction and joint alignment on the target phone.
+3. Replace procedural segments with a properly weighted humanoid rig and add stable limb orientation/retargeting.
 4. Only then evaluate InstantHMR/MHR as an optional higher-detail path.
 
 InstantHMR is not a single model file. Its upstream pipeline requires person detection, crop generation, camera conditioning, the model graph and a separate MHR decoder. The model weights and MHR decoder are under the SAM License; review the exact licence and intended-use conditions before bundling any weights. No InstantHMR weights are included in this prototype.
