@@ -423,7 +423,7 @@ function bone(b,a,c){
  const ids=[b.a,b.b],isArm=ids.every(i=>[11,12,13,14,15,16].includes(i));
  const isTorso=(ids.includes(11)&&ids.includes(23))||(ids.includes(12)&&ids.includes(24));
  const isFoot=ids.some(i=>[29,30,31,32].includes(i));
- const width=isTorso?1.2:isArm?.78:isFoot?.68:.92;
+ const width = isTorso ? 1.2 : (isArm ? 0.78 : (isFoot ? 0.68 : 0.92));
  b.mesh.scale.set(width,len,width);b.mesh.quaternion.setFromUnitVectors(up,tmp.normalize())
 }
 const bodyJointIds=new Set([0,11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32]);
