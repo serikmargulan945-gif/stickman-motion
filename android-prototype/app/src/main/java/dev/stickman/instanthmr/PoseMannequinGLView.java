@@ -205,14 +205,20 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                     points[p], points[p+1], points[p+2]);
             if (!Float.isFinite(length) || length < 0.015f) return;
             float width = Math.max(0.045f, Math.min(0.095f, spread * 0.72f));
-            drawOrientedVolume(wrist, index, width, length * 0.48f, width * 0.58f);
+            drawOrientedVolumeBetween(points[w], points[w+1], points[w+2],
+                    tipX, tipY, tipZ, width, length * 0.48f, width * 0.58f);
         }
 
         private void drawOrientedVolume(int a, int b, float radius, float halfLength,
                                         float depth) {
             int ao = a * 3, bo = b * 3;
-            float ax = points[ao], ay = points[ao+1], az = points[ao+2];
-            float bx = points[bo], by = points[bo+1], bz = points[bo+2];
+            drawOrientedVolumeBetween(points[ao], points[ao+1], points[ao+2],
+                    points[bo], points[bo+1], points[bo+2], radius, halfLength, depth);
+        }
+
+        private void drawOrientedVolumeBetween(float ax, float ay, float az,
+                                               float bx, float by, float bz,
+                                               float radius, float halfLength, float depth) {
             float dx = bx - ax, dy = by - ay, dz = bz - az;
             float length = (float)Math.sqrt(dx*dx + dy*dy + dz*dz);
             if (!Float.isFinite(length) || length < 0.015f) return;
