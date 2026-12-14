@@ -15,6 +15,21 @@ public final class MannequinProportions {
         return 0.052f;
     }
 
+    /** Half-width of the torso derived from the visible shoulder span. */
+    public static float torsoHalfWidth(float shoulderSpan) {
+        return clamp(shoulderSpan * 0.48f, 0.19f, 0.29f);
+    }
+
+    /** Half-width of the pelvis derived from the visible hip span. */
+    public static float pelvisHalfWidth(float hipSpan) {
+        return clamp(hipSpan * 0.58f, 0.13f, 0.22f);
+    }
+
+    private static float clamp(float value, float min, float max) {
+        if (!Float.isFinite(value)) return min;
+        return Math.max(min, Math.min(max, value));
+    }
+
     /** Radius of a joint cap; larger values reinforce shoulders, hips and knees. */
     public static float jointRadius(int landmark) {
         switch (landmark) {
