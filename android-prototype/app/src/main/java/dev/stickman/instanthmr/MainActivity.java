@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Gravity;
+import android.widget.FrameLayout;
 import android.view.Surface;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -45,11 +46,20 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Arrays;
 
 public final class MainActivity extends ComponentActivity {
     private static final int CAMERA_PERMISSION_REQUEST = 41;
     private final ExecutorService cameraExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService diagnosticsExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService poseExecutor = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean poseBusy = new AtomicBoolean(false);
+    private final PoseLandmarkSmoother poseSmoother = new PoseLandmarkSmoother();
+    private volatile boolean destroyed = false;
+    // These buffers are touched only by poseExecutor.
+    private int[] posePixels;
+    private Bitmap poseBitmap;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final AtomicLong frameCount = new AtomicLong(0);
     private final AtomicLong convertedFrameCount = new AtomicLong(0);
@@ -57,12 +67,13 @@ public final class MainActivity extends ComponentActivity {
     private final Yuv420RgbConverter rgbConverter = new Yuv420RgbConverter();
     private final PersonBoxTracker personBoxTracker = new PersonBoxTracker();
     private PoseLandmarkerEngine poseEngine;
-    private long analyzedPoseFrames = 0;
+    private volatile long analyzedPoseFrames = 0;
     private volatile String poseStatus = "NOT INITIALIZED";
     private volatile int poseLandmarkCount = 0;
     private volatile String trackedPerson = "none";
 
     private PreviewView previewView;
+    private PoseOverlayView poseOverlayView;
     private TextView statusView;
     private long lastFpsTime = 0;
     private long lastFrameCount = 0;
@@ -96,10 +107,17 @@ public final class MainActivity extends ComponentActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(18, 22, 29));
 
+        FrameLayout previewContainer = new FrameLayout(this);
         previewView = new PreviewView(this);
         previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
         previewView.setScaleType(PreviewView.ScaleType.FIT_CENTER);
-        root.addView(previewView, new LinearLayout.LayoutParams(
+        previewContainer.addView(previewView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        poseOverlayView = new PoseOverlayView(this);
+        poseOverlayView.setMirrorX(true);
+        previewContainer.addView(poseOverlayView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(previewContainer, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         ScrollView panel = new ScrollView(this);
@@ -135,8 +153,8 @@ public final class MainActivity extends ComponentActivity {
                 "4. Подвигайся перед камерой: изображение не должно зависать.\n" +
                 "5. Проверь, меняются ли Frames и FPS.\n" +
                 "6. Убедись, что RGB frame не равен 0x0 и Conversion показывает PASS.\n\n" +
-                "Важно: эта сборка НЕ отслеживает тело и НЕ управляет 3D-персонажем. " +
-                "Она проверяет камеру, преобразование YUV в RGB и тестовый запуск ONNX Runtime."
+                "Скелет отображается поверх изображения, когда тело обнаружено. " +
+                "Сейчас это 2D-захват 33 точек, а не готовая 3D-модель персонажа."
         );
         panelContent.addView(instructions);
         panel.addView(panelContent);
@@ -245,7 +263,7 @@ public final class MainActivity extends ComponentActivity {
                         totalConversionMs += conversionMs;
                         convertedFrameCount.incrementAndGet();
                         conversionStatus = "PASS • YUV_420_888 → upright RGB24";
-                        if ((frameCount.get() % 3) == 0) analyzePose(rgb, rgbWidth, rgbHeight);
+                        if ((frameCount.get() % 3) == 0) submitPose(rgb, rgbWidth, rgbHeight);
                     } catch (Throwable error) {
                         conversionErrorCount.incrementAndGet();
                         conversionStatus = "ERROR • " + error.getClass().getSimpleName()
@@ -272,55 +290,106 @@ public final class MainActivity extends ComponentActivity {
         }, ContextCompat.getMainExecutor(this));
     }
 
+    /**
+     * Copies the converter's reusable RGB buffer and submits at most one inference at a time.
+     * CameraX's analyzer thread is never blocked by MediaPipe inference.
+     */
+    private void submitPose(byte[] rgb, int width, int height) {
+        if (destroyed || !poseBusy.compareAndSet(false, true)) return;
+        byte[] frame = Arrays.copyOf(rgb, rgb.length);
+        try {
+            poseExecutor.execute(() -> {
+                try {
+                    if (!destroyed) analyzePose(frame, width, height);
+                } finally {
+                    poseBusy.set(false);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            poseBusy.set(false);
+        }
+    }
+
+    /** All MediaPipe calls, smoothing and reusable bitmap operations run on poseExecutor. */
     private void analyzePose(byte[] rgb, int width, int height) {
         long timestampMs = SystemClock.elapsedRealtime();
-        Bitmap bitmap = null;
         try {
             if (poseEngine == null) {
                 poseStatus = "INITIALIZING";
                 poseEngine = new PoseLandmarkerEngine(getApplicationContext());
             }
-            int[] pixels = new int[width * height];
-            for (int i = 0, p = 0; i < pixels.length; i++, p += 3) {
+            int pixelCount = Math.multiplyExact(width, height);
+            if (posePixels == null || posePixels.length != pixelCount) {
+                posePixels = new int[pixelCount];
+            }
+            for (int i = 0, p = 0; i < pixelCount; i++, p += 3) {
                 int red = rgb[p] & 0xff;
                 int green = rgb[p + 1] & 0xff;
                 int blue = rgb[p + 2] & 0xff;
-                pixels[i] = 0xff000000 | (red << 16) | (green << 8) | blue;
+                posePixels[i] = 0xff000000 | (red << 16) | (green << 8) | blue;
             }
-            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-            bitmap.setPixels(pixels, 0, width, 0, 0, width, height);
-            PoseLandmarkerEngine.PoseFrame pose = poseEngine.detectVideoFrame(bitmap, timestampMs);
+            if (poseBitmap == null || poseBitmap.getWidth() != width
+                    || poseBitmap.getHeight() != height || poseBitmap.isRecycled()) {
+                if (poseBitmap != null && !poseBitmap.isRecycled()) poseBitmap.recycle();
+                poseBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            }
+            poseBitmap.setPixels(posePixels, 0, width, 0, 0, width, height);
+
+            PoseLandmarkerEngine.PoseFrame pose = poseEngine.detectVideoFrame(poseBitmap, timestampMs);
             analyzedPoseFrames++;
             if (pose == null) {
                 poseLandmarkCount = 0;
+                poseSmoother.reset();
                 personBoxTracker.update(Collections.emptyList(), width, height, timestampMs);
                 trackedPerson = "not detected";
-                poseStatus = "READY • no pose in current frame";
+                poseStatus = "READY • waiting for body";
+                mainHandler.post(() -> {
+                    if (poseOverlayView != null) poseOverlayView.clearPose();
+                    renderStatus();
+                });
                 return;
             }
+
             poseLandmarkCount = PoseLandmarkerEngine.LANDMARK_COUNT;
+            poseSmoother.update(pose.normalizedXyz, pose.worldXyz, pose.visibility, timestampMs);
+            float[] smoothScreen = poseSmoother.screen();
+            float[] smoothWorld = poseSmoother.world();
+            float[] smoothVisibility = poseSmoother.visibility();
+
             float sum = 0f;
             int count = 0;
-            for (float visibility : pose.visibility) {
-                if (Float.isFinite(visibility)) { sum += visibility; count++; }
+            for (float visibility : smoothVisibility) {
+                if (visibility >= 0.25f && Float.isFinite(visibility)) {
+                    sum += visibility;
+                    count++;
+                }
             }
             float confidence = count == 0 ? 0f : sum / count;
             List<PersonBoxTracker.Detection> detections = new ArrayList<>();
-            detections.add(new PersonBoxTracker.Detection(pose.left * width, pose.top * height,
+            detections.add(new PersonBoxTracker.Detection(
+                    pose.left * width, pose.top * height,
                     pose.right * width, pose.bottom * height, confidence));
-            PersonBoxTracker.TrackResult track = personBoxTracker.update(detections, width, height, timestampMs);
+            PersonBoxTracker.TrackResult track =
+                    personBoxTracker.update(detections, width, height, timestampMs);
             trackedPerson = track == null ? "not tracked" : String.format(Locale.US,
                     "%.0f%% confidence • %.0fx%.0f px%s", track.confidence * 100f,
                     track.width(), track.height(), track.fresh ? "" : " • held");
-            poseStatus = "PASS • 33 screen + 33 world landmarks";
+            poseStatus = "PASS • 33 screen + 33 world landmarks • smoothed";
+
+            mainHandler.post(() -> {
+                if (destroyed || poseOverlayView == null) return;
+                poseOverlayView.setPose(smoothScreen, smoothVisibility, width, height);
+                renderStatus();
+            });
         } catch (Throwable error) {
-            poseStatus = "ERROR • " + error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage());
+            poseStatus = "ERROR • " + error.getClass().getSimpleName()
+                    + ": " + String.valueOf(error.getMessage());
+            poseSmoother.reset();
             if (poseEngine != null) {
                 try { poseEngine.close(); } catch (Throwable ignored) { }
                 poseEngine = null;
             }
-        } finally {
-            if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+            mainHandler.post(this::renderStatus);
         }
     }
 
@@ -381,6 +450,7 @@ public final class MainActivity extends ComponentActivity {
                 + "Pose inference frames: " + analyzedPoseFrames + " • landmarks=" + poseLandmarkCount + "\n"
                 + "Tracked person: " + trackedPerson + "\n"
                 + "InstantHMR: NOT INSTALLED / NOT TESTED\n"
+                + "Pose overlay: " + (poseOverlayView == null ? "NOT READY" : "READY") + "\\n"
                 + "3D mannequin rig: NOT IMPLEMENTED";
     }
 
@@ -411,10 +481,26 @@ public final class MainActivity extends ComponentActivity {
 
     @Override
     protected void onDestroy() {
+        destroyed = true;
         super.onDestroy();
         mainHandler.removeCallbacksAndMessages(null);
-        if (poseEngine != null) { try { poseEngine.close(); } catch (Throwable ignored) { } poseEngine = null; }
-        cameraExecutor.shutdown();
-        diagnosticsExecutor.shutdown();
+        cameraExecutor.shutdownNow();
+        diagnosticsExecutor.shutdownNow();
+        // Close MediaPipe on the same dedicated thread that owns its inference calls.
+        try {
+            poseExecutor.execute(() -> {
+                if (poseEngine != null) {
+                    try { poseEngine.close(); } catch (Throwable ignored) { }
+                    poseEngine = null;
+                }
+                if (poseBitmap != null && !poseBitmap.isRecycled()) {
+                    poseBitmap.recycle();
+                    poseBitmap = null;
+                }
+                poseExecutor.shutdown();
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            poseExecutor.shutdownNow();
+        }
     }
 }
