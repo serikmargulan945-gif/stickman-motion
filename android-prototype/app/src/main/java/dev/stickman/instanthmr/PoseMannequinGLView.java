@@ -1,0 +1,316 @@
+package dev.stickman.instanthmr;
+
+import android.content.Context;
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+import android.opengl.Matrix;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.nio.ShortBuffer;
+import java.util.Arrays;
+
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
+
+/**
+ * Small real-time 3D mannequin preview driven by MediaPipe's hip-relative world landmarks.
+ * The camera view remains the main view; this renderer is intended for a small picture-in-picture.
+ */
+public final class PoseMannequinGLView extends GLSurfaceView {
+    private final MannequinRenderer mannequinRenderer;
+
+    public PoseMannequinGLView(Context context) {
+        super(context);
+        setEGLContextClientVersion(2);
+        setEGLConfigChooser(8, 8, 8, 8, 16, 0);
+        setZOrderOnTop(true);
+        getHolder().setFormat(android.graphics.PixelFormat.TRANSLUCENT);
+        mannequinRenderer = new MannequinRenderer();
+        setRenderer(mannequinRenderer);
+        setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
+    }
+
+    public void setPose(float[] worldXyz, float[] visibility) {
+        mannequinRenderer.setPose(worldXyz, visibility);
+        requestRender();
+    }
+
+    public void clearPose() {
+        mannequinRenderer.clearPose();
+        requestRender();
+    }
+
+    private static final class MannequinRenderer implements Renderer {
+        private static final int[][] LINKS = {
+                {11,12},{11,13},{13,15},{12,14},{14,16},
+                {11,23},{12,24},{23,24},
+                {23,25},{25,27},{27,29},{29,31},
+                {24,26},{26,28},{28,30},{30,32}
+        };
+        private final float[] projection = new float[16];
+        private final float[] view = new float[16];
+        private final float[] viewProjection = new float[16];
+        private final float[] model = new float[16];
+        private final float[] mvp = new float[16];
+        private final float[] points = new float[99];
+        private final float[] visibility = new float[33];
+        private volatile float[] incomingWorld;
+        private volatile float[] incomingVisibility;
+        private volatile boolean hasPose;
+        private int program;
+        private int positionHandle;
+        private int mvpHandle;
+        private int colorHandle;
+        private Mesh sphere;
+        private Mesh cylinder;
+
+        void setPose(float[] world, float[] visible) {
+            if (world == null || world.length != 99 || visible == null || visible.length != 33) {
+                clearPose();
+                return;
+            }
+            incomingWorld = world.clone();
+            incomingVisibility = visible.clone();
+            hasPose = true;
+        }
+
+        void clearPose() {
+            hasPose = false;
+            incomingWorld = null;
+            incomingVisibility = null;
+        }
+
+        @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+            GLES20.glClearColor(0.025f, 0.045f, 0.075f, 0.92f);
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+            GLES20.glEnable(GLES20.GL_BLEND);
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+            program = createProgram(
+                    "attribute vec3 aPosition; uniform mat4 uMvp; void main(){ gl_Position=uMvp*vec4(aPosition,1.0); }",
+                    "precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }");
+            positionHandle = GLES20.glGetAttribLocation(program, "aPosition");
+            mvpHandle = GLES20.glGetUniformLocation(program, "uMvp");
+            colorHandle = GLES20.glGetUniformLocation(program, "uColor");
+            sphere = Mesh.sphere(12, 18);
+            cylinder = Mesh.cylinder(18);
+            Matrix.setLookAtM(view, 0, 0f, 0f, 6f, 0f, 0f, 0f, 0f, 1f, 0f);
+        }
+
+        @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
+            GLES20.glViewport(0, 0, width, height);
+            float aspect = width / (float) Math.max(1, height);
+            float halfHeight = 1.85f;
+            float halfWidth = halfHeight * aspect;
+            Matrix.orthoM(projection, 0, -halfWidth, halfWidth,
+                    -halfHeight, halfHeight, 1f, 12f);
+            Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
+        }
+
+        @Override public void onDrawFrame(GL10 gl) {
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+            if (!hasPose || program == 0) return;
+            float[] world = incomingWorld;
+            float[] visible = incomingVisibility;
+            if (world == null || visible == null) return;
+            System.arraycopy(visible, 0, visibility, 0, 33);
+
+            float hipX = (world[23 * 3] + world[24 * 3]) * 0.5f;
+            float hipY = (world[23 * 3 + 1] + world[24 * 3 + 1]) * 0.5f;
+            float hipZ = (world[23 * 3 + 2] + world[24 * 3 + 2]) * 0.5f;
+            for (int i = 0; i < 33; i++) {
+                int o = i * 3;
+                points[o] = (world[o] - hipX) * 1.8f;
+                points[o + 1] = (world[o + 1] - hipY) * 1.8f;
+                points[o + 2] = (world[o + 2] - hipZ) * 1.8f;
+            }
+
+            GLES20.glUseProgram(program);
+            // Core body volumes.
+            if (valid(0)) drawSphere(points[0], points[1] + 0.10f, points[2],
+                    0.17f, 0.21f, 0.16f, 0.90f, 0.94f, 1.0f, 1f);
+            if (valid(11) && valid(12) && valid(23) && valid(24)) {
+                float sx = (points[33] + points[36]) * 0.5f;
+                float sy = (points[34] + points[37]) * 0.5f;
+                float sz = (points[35] + points[38]) * 0.5f;
+                float hx = (points[69] + points[72]) * 0.5f;
+                float hy = (points[70] + points[73]) * 0.5f;
+                float hz = (points[71] + points[74]) * 0.5f;
+                float torsoHeight = Math.max(0.24f, (float)Math.sqrt(
+                        (sx-hx)*(sx-hx)+(sy-hy)*(sy-hy)+(sz-hz)*(sz-hz)));
+                drawSphere((sx+hx)*0.5f, (sy+hy)*0.5f, (sz+hz)*0.5f,
+                        0.25f, torsoHeight*0.43f, 0.15f, 0.12f, 0.48f, 0.88f, 1f);
+                drawSphere(hx, hy, hz, 0.23f, 0.15f, 0.15f,
+                        0.10f, 0.34f, 0.66f, 1f);
+            }
+
+            for (int[] link : LINKS) {
+                int a = link[0], b = link[1];
+                if (valid(a) && valid(b)) {
+                    drawBone(a, b, 0.065f, 0.16f, 0.58f, 0.92f, 1f);
+                }
+            }
+            int[] bodyJoints = {11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32};
+            for (int index : bodyJoints) {
+                if (valid(index)) {
+                    int o = index * 3;
+                    drawSphere(points[o], points[o+1], points[o+2],
+                            0.075f, 0.075f, 0.075f, 0.86f, 0.94f, 1f, 1f);
+                }
+            }
+        }
+
+        private boolean valid(int index) {
+            int o = index * 3;
+            return visibility[index] >= 0.25f
+                    && Float.isFinite(points[o]) && Float.isFinite(points[o+1])
+                    && Float.isFinite(points[o+2]);
+        }
+
+        private void drawSphere(float x, float y, float z, float sx, float sy, float sz,
+                                float red, float green, float blue, float alpha) {
+            Matrix.setIdentityM(model, 0);
+            Matrix.translateM(model, 0, x, y, z);
+            Matrix.scaleM(model, 0, sx, sy, sz);
+            drawMesh(sphere, red, green, blue, alpha);
+        }
+
+        private void drawBone(int a, int b, float radius, float red, float green,
+                              float blue, float alpha) {
+            int ao = a * 3, bo = b * 3;
+            float ax = points[ao], ay = points[ao+1], az = points[ao+2];
+            float dx = points[bo] - ax, dy = points[bo+1] - ay, dz = points[bo+2] - az;
+            float length = (float)Math.sqrt(dx*dx + dy*dy + dz*dz);
+            if (length < 0.015f) return;
+            Matrix.setIdentityM(model, 0);
+            Matrix.translateM(model, 0, (ax+points[bo])*0.5f,
+                    (ay+points[bo+1])*0.5f, (az+points[bo+2])*0.5f);
+            float axisX = dz, axisY = 0f, axisZ = -dx;
+            float axisLength = (float)Math.sqrt(axisX*axisX + axisZ*axisZ);
+            if (axisLength > 0.0001f) {
+                float dot = Math.max(-1f, Math.min(1f, dy / length));
+                Matrix.rotateM(model, 0, (float)Math.toDegrees(Math.acos(dot)),
+                        axisX/axisLength, axisY, axisZ/axisLength);
+            } else if (dy < 0f) {
+                Matrix.rotateM(model, 0, 180f, 1f, 0f, 0f);
+            }
+            Matrix.scaleM(model, 0, radius, length, radius);
+            drawMesh(cylinder, red, green, blue, alpha);
+        }
+
+        private void drawMesh(Mesh mesh, float red, float green, float blue, float alpha) {
+            Matrix.multiplyMM(mvp, 0, viewProjection, 0, model, 0);
+            GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0);
+            GLES20.glUniform4f(colorHandle, red, green, blue, alpha);
+            mesh.draw(positionHandle);
+        }
+
+        private int createProgram(String vertexSource, String fragmentSource) {
+            int vertex = compileShader(GLES20.GL_VERTEX_SHADER, vertexSource);
+            int fragment = compileShader(GLES20.GL_FRAGMENT_SHADER, fragmentSource);
+            int result = GLES20.glCreateProgram();
+            GLES20.glAttachShader(result, vertex);
+            GLES20.glAttachShader(result, fragment);
+            GLES20.glLinkProgram(result);
+            int[] status = new int[1];
+            GLES20.glGetProgramiv(result, GLES20.GL_LINK_STATUS, status, 0);
+            if (status[0] == 0) {
+                String error = GLES20.glGetProgramInfoLog(result);
+                GLES20.glDeleteProgram(result);
+                throw new IllegalStateException("GL program link failed: " + error);
+            }
+            GLES20.glDeleteShader(vertex);
+            GLES20.glDeleteShader(fragment);
+            return result;
+        }
+
+        private int compileShader(int type, String source) {
+            int shader = GLES20.glCreateShader(type);
+            GLES20.glShaderSource(shader, source);
+            GLES20.glCompileShader(shader);
+            int[] status = new int[1];
+            GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0);
+            if (status[0] == 0) {
+                String error = GLES20.glGetShaderInfoLog(shader);
+                GLES20.glDeleteShader(shader);
+                throw new IllegalStateException("GL shader compile failed: " + error);
+            }
+            return shader;
+        }
+    }
+
+    private static final class Mesh {
+        final FloatBuffer vertices;
+        final ShortBuffer indices;
+        final int indexCount;
+
+        Mesh(float[] vertexData, short[] indexData) {
+            vertices = ByteBuffer.allocateDirect(vertexData.length * 4)
+                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
+            vertices.put(vertexData).position(0);
+            indices = ByteBuffer.allocateDirect(indexData.length * 2)
+                    .order(ByteOrder.nativeOrder()).asShortBuffer();
+            indices.put(indexData).position(0);
+            indexCount = indexData.length;
+        }
+
+        void draw(int positionHandle) {
+            vertices.position(0);
+            GLES20.glEnableVertexAttribArray(positionHandle);
+            GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT,
+                    false, 3 * 4, vertices);
+            indices.position(0);
+            GLES20.glDrawElements(GLES20.GL_TRIANGLES, indexCount,
+                    GLES20.GL_UNSIGNED_SHORT, indices);
+            GLES20.glDisableVertexAttribArray(positionHandle);
+        }
+
+        static Mesh sphere(int stacks, int slices) {
+            float[] vertices = new float[(stacks + 1) * (slices + 1) * 3];
+            int cursor = 0;
+            for (int stack = 0; stack <= stacks; stack++) {
+                double phi = Math.PI * stack / stacks;
+                for (int slice = 0; slice <= slices; slice++) {
+                    double theta = 2.0 * Math.PI * slice / slices;
+                    vertices[cursor++] = (float)(Math.sin(phi) * Math.cos(theta));
+                    vertices[cursor++] = (float)Math.cos(phi);
+                    vertices[cursor++] = (float)(Math.sin(phi) * Math.sin(theta));
+                }
+            }
+            short[] indices = new short[stacks * slices * 6];
+            cursor = 0;
+            for (int stack = 0; stack < stacks; stack++) {
+                for (int slice = 0; slice < slices; slice++) {
+                    short a = (short)(stack * (slices + 1) + slice);
+                    short b = (short)(a + slices + 1);
+                    indices[cursor++] = a; indices[cursor++] = b; indices[cursor++] = (short)(a + 1);
+                    indices[cursor++] = (short)(a + 1); indices[cursor++] = b; indices[cursor++] = (short)(b + 1);
+                }
+            }
+            return new Mesh(vertices, indices);
+        }
+
+        static Mesh cylinder(int slices) {
+            float[] vertices = new float[(slices + 1) * 2 * 3];
+            int cursor = 0;
+            for (int row = 0; row < 2; row++) {
+                float y = row == 0 ? -0.5f : 0.5f;
+                for (int slice = 0; slice <= slices; slice++) {
+                    double angle = 2.0 * Math.PI * slice / slices;
+                    vertices[cursor++] = (float)Math.cos(angle);
+                    vertices[cursor++] = y;
+                    vertices[cursor++] = (float)Math.sin(angle);
+                }
+            }
+            short[] indices = new short[slices * 6];
+            cursor = 0;
+            for (int slice = 0; slice < slices; slice++) {
+                short a = (short)slice, b = (short)(slice + slices + 1);
+                indices[cursor++] = a; indices[cursor++] = b; indices[cursor++] = (short)(a + 1);
+                indices[cursor++] = (short)(a + 1); indices[cursor++] = b; indices[cursor++] = (short)(b + 1);
+            }
+            return new Mesh(vertices, indices);
+        }
+    }
+}
