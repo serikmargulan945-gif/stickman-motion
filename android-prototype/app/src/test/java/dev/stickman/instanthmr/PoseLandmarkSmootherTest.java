@@ -27,6 +27,15 @@ public class PoseLandmarkSmootherTest {
         assertTrue("EMA should reduce a sudden one-frame jump", value > 0f && value < 1f);
     }
 
+    @Test public void fastLandmarkMotionUsesMoreResponsiveSmoothing() {
+        PoseLandmarkSmoother smoother = new PoseLandmarkSmoother();
+        smoother.update(filled(99, 0f), filled(99, 0f), filled(33, 1f), 1000L);
+        smoother.update(filled(99, 0.8f), filled(99, 0.8f), filled(33, 1f), 1033L);
+        float value = smoother.world()[0];
+        assertTrue("Fast movement should be followed without waiting for the full EMA", value > 0.25f);
+        assertTrue(value < 0.8f);
+    }
+
     @Test public void lowVisibilityLandmarkIsNotPublishedAsValid() {
         PoseLandmarkSmoother smoother = new PoseLandmarkSmoother();
         smoother.update(filled(99, 0.2f), filled(99, 0.3f), filled(33, 0.1f), 1000L);
