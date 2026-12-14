@@ -25,7 +25,8 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         super(context);
         setEGLContextClientVersion(2);
         setEGLConfigChooser(8, 8, 8, 8, 16, 0);
-        setZOrderOnTop(true);
+        // Keep the GL surface behind ordinary overlay views so the camera PiP can sit above it.
+        setZOrderOnTop(false);
         getHolder().setFormat(android.graphics.PixelFormat.TRANSLUCENT);
         mannequinRenderer = new MannequinRenderer();
         setRenderer(mannequinRenderer);
