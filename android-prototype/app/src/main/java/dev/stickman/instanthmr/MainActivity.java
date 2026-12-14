@@ -68,6 +68,13 @@ public final class MainActivity extends ComponentActivity {
     private final PersonBoxTracker personBoxTracker = new PersonBoxTracker();
     private PoseLandmarkerEngine poseEngine;
     private volatile long analyzedPoseFrames = 0;
+    private volatile long droppedPoseFrames = 0;
+    private volatile double lastPoseInferenceMs = -1;
+    private volatile double maxPoseInferenceMs = 0;
+    private volatile double totalPoseInferenceMs = 0;
+    private volatile double poseFps = 0;
+    private long lastPoseStatsTime = 0;
+    private long lastPoseStatsCount = 0;
     private volatile String poseStatus = "NOT INITIALIZED";
     private volatile int poseLandmarkCount = 0;
     private volatile String trackedPerson = "none";
@@ -295,7 +302,11 @@ public final class MainActivity extends ComponentActivity {
      * CameraX's analyzer thread is never blocked by MediaPipe inference.
      */
     private void submitPose(byte[] rgb, int width, int height) {
-        if (destroyed || !poseBusy.compareAndSet(false, true)) return;
+        if (destroyed) return;
+        if (!poseBusy.compareAndSet(false, true)) {
+            droppedPoseFrames++;
+            return;
+        }
         byte[] frame = Arrays.copyOf(rgb, rgb.length);
         try {
             poseExecutor.execute(() -> {
@@ -335,7 +346,11 @@ public final class MainActivity extends ComponentActivity {
             }
             poseBitmap.setPixels(posePixels, 0, width, 0, 0, width, height);
 
+            long inferenceStartedNs = System.nanoTime();
             PoseLandmarkerEngine.PoseFrame pose = poseEngine.detectVideoFrame(poseBitmap, timestampMs);
+            lastPoseInferenceMs = (System.nanoTime() - inferenceStartedNs) / 1_000_000.0;
+            maxPoseInferenceMs = Math.max(maxPoseInferenceMs, lastPoseInferenceMs);
+            totalPoseInferenceMs += lastPoseInferenceMs;
             analyzedPoseFrames++;
             if (pose == null) {
                 poseLandmarkCount = 0;
@@ -407,6 +422,14 @@ public final class MainActivity extends ComponentActivity {
                 }
                 lastFpsTime = now;
                 lastFrameCount = frames;
+                long poseFrames = analyzedPoseFrames;
+                if (lastPoseStatsTime != 0L) {
+                    double poseSeconds = (now - lastPoseStatsTime) / 1000.0;
+                    poseFps = poseSeconds > 0
+                            ? (poseFrames - lastPoseStatsCount) / poseSeconds : 0;
+                }
+                lastPoseStatsTime = now;
+                lastPoseStatsCount = poseFrames;
                 renderStatus();
                 mainHandler.postDelayed(this, 1000);
             }
@@ -446,7 +469,9 @@ public final class MainActivity extends ComponentActivity {
                 + "ONNX Runtime: " + onnxStatus + "\n"
                 + "ONNX test: " + inferenceStatus + "\n"
                 + "Pose Landmarker Lite: " + poseStatus + "\n"
-                + "Pose inference frames: " + analyzedPoseFrames + " • landmarks=" + poseLandmarkCount + "\n"
+                + "Pose inference: " + analyzedPoseFrames + " frames • " + String.format(Locale.US, "%.1f FPS • %.1f ms last / %.1f ms max", poseFps, lastPoseInferenceMs, maxPoseInferenceMs) + "\n"
+                + "Pose frames skipped while busy: " + droppedPoseFrames + "\n"
+                + "Landmarks: " + poseLandmarkCount + "\n"
                 + "Tracked person: " + trackedPerson + "\n"
                 + "InstantHMR: NOT INSTALLED / NOT TESTED\n"
                 + "Pose overlay: " + (poseOverlayView == null ? "NOT READY" : "READY") + "\n"
