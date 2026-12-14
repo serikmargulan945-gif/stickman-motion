@@ -270,11 +270,13 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             boolean nose = valid(0);
             boolean shoulders = valid(11) && valid(12);
 
+            // Keep landmark offsets in method scope: they are also used below
+            // when estimating head roll and yaw.
+            final int leftEarOffset = 7 * 3;
+            final int rightEarOffset = 8 * 3;
             float hx, hy, hz;
             if (leftEar && rightEar) {
                 // MediaPipe ear landmarks are 7 and 8. Indices 21 and 22 are hand landmarks.
-                int leftEarOffset = 7 * 3;
-                int rightEarOffset = 8 * 3;
                 hx = (points[leftEarOffset] + points[rightEarOffset]) * 0.5f;
                 hy = (points[leftEarOffset + 1] + points[rightEarOffset + 1]) * 0.5f;
                 hz = (points[leftEarOffset + 2] + points[rightEarOffset + 2]) * 0.5f;
