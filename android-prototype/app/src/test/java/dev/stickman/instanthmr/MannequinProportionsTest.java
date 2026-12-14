@@ -27,4 +27,18 @@ public class MannequinProportionsTest {
         assertEquals(MannequinProportions.jointRadius(25),
                 MannequinProportions.jointRadius(26), 0f);
     }
+    @Test public void torsoWidthScalesWithShoulderSpanAndStaysBounded() {
+        assertTrue(MannequinProportions.torsoHalfWidth(0.60f)
+                > MannequinProportions.torsoHalfWidth(0.40f));
+        assertEquals(0.19f, MannequinProportions.torsoHalfWidth(0.05f), 0.0001f);
+        assertEquals(0.29f, MannequinProportions.torsoHalfWidth(1.0f), 0.0001f);
+    }
+
+    @Test public void pelvisWidthScalesWithHipSpanAndStaysBounded() {
+        assertTrue(MannequinProportions.pelvisHalfWidth(0.40f)
+                > MannequinProportions.pelvisHalfWidth(0.25f));
+        assertEquals(0.13f, MannequinProportions.pelvisHalfWidth(0.05f), 0.0001f);
+        assertEquals(0.22f, MannequinProportions.pelvisHalfWidth(1.0f), 0.0001f);
+    }
+
 }
