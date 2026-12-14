@@ -131,10 +131,8 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 float hx = (points[69] + points[72]) * 0.5f;
                 float hy = (points[70] + points[73]) * 0.5f;
                 float hz = (points[71] + points[74]) * 0.5f;
-                float torsoHeight = Math.max(0.24f, (float)Math.sqrt(
-                        (sx-hx)*(sx-hx)+(sy-hy)*(sy-hy)+(sz-hz)*(sz-hz)));
-                drawSphere((sx+hx)*0.5f, (sy+hy)*0.5f, (sz+hz)*0.5f,
-                        0.25f, torsoHeight*0.43f, 0.15f, 0.12f, 0.48f, 0.88f, 1f);
+                drawOrientedEllipsoidBetween(sx, sy, sz, hx, hy, hz,
+                        0.25f, 0.15f, 0.12f, 0.48f, 0.88f, 1f);
                 drawSphere(hx, hy, hz, 0.23f, 0.15f, 0.15f,
                         0.10f, 0.34f, 0.66f, 1f);
             }
@@ -236,6 +234,28 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             Matrix.translateM(model, 0, x, y, z);
             Matrix.scaleM(model, 0, sx, sy, sz);
             drawMesh(sphere, red, green, blue, alpha);
+        }
+
+        private void drawOrientedEllipsoidBetween(float ax, float ay, float az,
+                                                    float bx, float by, float bz,
+                                                    float radius, float depth,
+                                                    float red, float green, float blue) {
+            float dx = bx - ax, dy = by - ay, dz = bz - az;
+            float length = (float)Math.sqrt(dx*dx + dy*dy + dz*dz);
+            if (!Float.isFinite(length) || length < 0.03f) return;
+            Matrix.setIdentityM(model, 0);
+            Matrix.translateM(model, 0, (ax+bx)*0.5f, (ay+by)*0.5f, (az+bz)*0.5f);
+            float axisX = dz, axisZ = -dx;
+            float axisLength = (float)Math.sqrt(axisX*axisX + axisZ*axisZ);
+            if (axisLength > 0.0001f) {
+                float dot = Math.max(-1f, Math.min(1f, dy / length));
+                Matrix.rotateM(model, 0, (float)Math.toDegrees(Math.acos(dot)),
+                        axisX/axisLength, 0f, axisZ/axisLength);
+            } else if (dy < 0f) {
+                Matrix.rotateM(model, 0, 180f, 1f, 0f, 0f);
+            }
+            Matrix.scaleM(model, 0, radius, length * 0.58f, depth);
+            drawMesh(sphere, red, green, blue, 1f);
         }
 
         private void drawBone(int a, int b, float radius, float red, float green,
