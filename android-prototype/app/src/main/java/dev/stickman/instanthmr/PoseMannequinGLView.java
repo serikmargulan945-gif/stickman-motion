@@ -70,6 +70,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         private Mesh limbMesh;
         private float smoothedHeadRoll;
         private float smoothedHeadYaw;
+        private float smoothedHeadX, smoothedHeadY, smoothedHeadZ;
         private boolean hasSmoothedHeadRotation;
 
         void setPose(float[] world, float[] visible) {
@@ -312,18 +313,24 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                     headYaw = Math.max(-28f, Math.min(28f, normalizedOffset * 55f));
                 }
             }
-            // Smooth small frame-to-frame landmark noise without making deliberate
-            // head turns feel sluggish. Angles are wrapped to avoid 360-degree jumps.
+            // Smooth head position as well as its rotation to prevent visible jitter
+            // when ear/nose landmarks move by a few pixels between inference frames.
             if (!hasSmoothedHeadRotation) {
                 smoothedHeadRoll = headRoll;
                 smoothedHeadYaw = headYaw;
+                smoothedHeadX = hx;
+                smoothedHeadY = hy;
+                smoothedHeadZ = hz;
                 hasSmoothedHeadRotation = true;
             } else {
                 smoothedHeadRoll = smoothAngle(smoothedHeadRoll, headRoll, 0.38f);
                 smoothedHeadYaw = smoothAngle(smoothedHeadYaw, headYaw, 0.38f);
+                smoothedHeadX += (hx - smoothedHeadX) * 0.42f;
+                smoothedHeadY += (hy - smoothedHeadY) * 0.42f;
+                smoothedHeadZ += (hz - smoothedHeadZ) * 0.42f;
             }
             Matrix.setIdentityM(model, 0);
-            Matrix.translateM(model, 0, hx, hy, hz);
+            Matrix.translateM(model, 0, smoothedHeadX, smoothedHeadY, smoothedHeadZ);
             Matrix.rotateM(model, 0, smoothedHeadRoll, 0f, 0f, 1f);
             Matrix.rotateM(model, 0, smoothedHeadYaw, 0f, 1f, 0f);
             Matrix.scaleM(model, 0, 0.17f, 0.22f, 0.16f);
