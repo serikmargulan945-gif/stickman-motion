@@ -52,9 +52,18 @@ public final class PoseLandmarkSmoother {
                 }
                 initialized[i] = true;
             } else {
+                // Keep slow motion stable, but let fast genuine movement catch up sooner.
+                float movement = 0f;
                 for (int axis = 0; axis < 3; axis++) {
-                    screen[offset + axis] += alpha * (screenInput[offset + axis] - screen[offset + axis]);
-                    world[offset + axis] += alpha * (worldInput[offset + axis] - world[offset + axis]);
+                    movement = Math.max(movement,
+                            Math.abs(worldInput[offset + axis] - world[offset + axis]));
+                    movement = Math.max(movement,
+                            Math.abs(screenInput[offset + axis] - screen[offset + axis]));
+                }
+                float adaptiveAlpha = Math.min(0.92f, alpha + Math.min(0.32f, movement * 0.28f));
+                for (int axis = 0; axis < 3; axis++) {
+                    screen[offset + axis] += adaptiveAlpha * (screenInput[offset + axis] - screen[offset + axis]);
+                    world[offset + axis] += adaptiveAlpha * (worldInput[offset + axis] - world[offset + axis]);
                 }
             }
         }
