@@ -66,6 +66,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         private int colorHandle;
         private Mesh sphere;
         private Mesh cylinder;
+        private Mesh torsoMesh;
 
         void setPose(float[] world, float[] visible) {
             if (world == null || world.length != 99 || visible == null || visible.length != 33) {
@@ -96,6 +97,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             colorHandle = GLES20.glGetUniformLocation(program, "uColor");
             sphere = Mesh.sphere(12, 18);
             cylinder = Mesh.cylinder(18);
+            torsoMesh = Mesh.taperedTorso(24);
             Matrix.setLookAtM(view, 0, 0f, 0f, 6f, 0f, 0f, 0f, 0f, 1f, 0f);
         }
 
@@ -145,20 +147,12 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 float waistY = sy + (hy - sy) * 0.48f;
                 float waistZ = sz + (hz - sz) * 0.48f;
 
-                // Upper chest tapers into a narrower waist; both volumes overlap softly.
-                drawOrientedEllipsoidBetween(sx, sy, sz, waistX, waistY, waistZ,
-                        torsoWidth, torsoDepth, 0.78f, 0.59f, 0.37f);
-                drawOrientedEllipsoidBetween(waistX, waistY, waistZ, hx, hy, hz,
-                        torsoWidth * 0.78f, torsoDepth * 0.88f,
-                        0.16f, 0.58f, 0.91f);
-
-                // A crosswise pelvis volume follows the actual hip span.
-                if (hipSpan > 0.015f) {
-                    float pelvisThickness = Math.max(0.11f, Math.min(0.18f, hipSpan * 0.28f));
-                    drawOrientedEllipsoidBetween(lhipX, lhipY, lhipZ,
-                            rhipX, rhipY, rhipZ,
-                            pelvisThickness, 0.13f, 0.16f, 0.58f, 0.91f);
-                }
+                // One tapered mesh creates a continuous wooden chest, waist and pelvis.
+                // Its lower profile widens toward the hips instead of stacking separate spheres.
+                float pelvisWidth = MannequinProportions.pelvisHalfWidth(hipSpan);
+                drawTorsoBetween(sx, sy, sz, hx, hy, hz,
+                        Math.max(torsoWidth, pelvisWidth), torsoDepth,
+                        0.78f, 0.59f, 0.37f);
             }
 
             for (int[] link : LINKS) {
@@ -271,6 +265,28 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             Matrix.translateM(model, 0, x, y, z);
             Matrix.scaleM(model, 0, sx, sy, sz);
             drawMesh(sphere, red, green, blue, alpha);
+        }
+
+        private void drawTorsoBetween(float ax, float ay, float az,
+                                      float bx, float by, float bz,
+                                      float width, float depth,
+                                      float red, float green, float blue) {
+            float dx = bx - ax, dy = by - ay, dz = bz - az;
+            float length = (float)Math.sqrt(dx*dx + dy*dy + dz*dz);
+            if (!Float.isFinite(length) || length < 0.08f) return;
+            Matrix.setIdentityM(model, 0);
+            Matrix.translateM(model, 0, (ax+bx)*0.5f, (ay+by)*0.5f, (az+bz)*0.5f);
+            float axisX = dz, axisZ = -dx;
+            float axisLength = (float)Math.sqrt(axisX*axisX + axisZ*axisZ);
+            if (axisLength > 0.0001f) {
+                float dot = Math.max(-1f, Math.min(1f, dy / length));
+                Matrix.rotateM(model, 0, (float)Math.toDegrees(Math.acos(dot)),
+                        axisX/axisLength, 0f, axisZ/axisLength);
+            } else if (dy < 0f) {
+                Matrix.rotateM(model, 0, 180f, 1f, 0f, 0f);
+            }
+            Matrix.scaleM(model, 0, width, length * 0.58f, depth);
+            drawMesh(torsoMesh, red, green, blue, 1f);
         }
 
         private void drawOrientedEllipsoidBetween(float ax, float ay, float az,
@@ -413,6 +429,37 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                     short b = (short)(a + slices + 1);
                     indices[cursor++] = a; indices[cursor++] = b; indices[cursor++] = (short)(a + 1);
                     indices[cursor++] = (short)(a + 1); indices[cursor++] = b; indices[cursor++] = (short)(b + 1);
+                }
+            }
+            return new Mesh(vertices, indices);
+        }
+
+        static Mesh taperedTorso(int slices) {
+            // Ring profile from shoulders to hips: chest -> narrow waist -> pelvis flare.
+            final float[] y = {0.50f, 0.34f, 0.12f, -0.12f, -0.30f, -0.50f};
+            final float[] radius = {0.78f, 1.00f, 0.86f, 0.62f, 0.70f, 0.84f};
+            float[] vertices = new float[y.length * (slices + 1) * 3];
+            int cursor = 0;
+            for (int ring = 0; ring < y.length; ring++) {
+                for (int slice = 0; slice <= slices; slice++) {
+                    double angle = 2.0 * Math.PI * slice / slices;
+                    vertices[cursor++] = (float)Math.cos(angle) * radius[ring];
+                    vertices[cursor++] = y[ring];
+                    vertices[cursor++] = (float)Math.sin(angle) * radius[ring] * 0.72f;
+                }
+            }
+            short[] indices = new short[(y.length - 1) * slices * 6];
+            cursor = 0;
+            for (int ring = 0; ring < y.length - 1; ring++) {
+                for (int slice = 0; slice < slices; slice++) {
+                    short a = (short)(ring * (slices + 1) + slice);
+                    short b = (short)(a + slices + 1);
+                    indices[cursor++] = a;
+                    indices[cursor++] = b;
+                    indices[cursor++] = (short)(a + 1);
+                    indices[cursor++] = (short)(a + 1);
+                    indices[cursor++] = b;
+                    indices[cursor++] = (short)(b + 1);
                 }
             }
             return new Mesh(vertices, indices);
