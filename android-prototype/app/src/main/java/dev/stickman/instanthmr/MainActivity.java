@@ -81,6 +81,7 @@ public final class MainActivity extends ComponentActivity {
 
     private PreviewView previewView;
     private PoseOverlayView poseOverlayView;
+    private PoseMannequinGLView mannequinView;
     private TextView statusView;
     private long lastFpsTime = 0;
     private long lastFrameCount = 0;
@@ -124,6 +125,14 @@ public final class MainActivity extends ComponentActivity {
         poseOverlayView.setMirrorX(true);
         previewContainer.addView(poseOverlayView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        mannequinView = new PoseMannequinGLView(this);
+        int mannequinWidth = (int) (132 * getResources().getDisplayMetrics().density);
+        int mannequinHeight = (int) (218 * getResources().getDisplayMetrics().density);
+        FrameLayout.LayoutParams mannequinParams = new FrameLayout.LayoutParams(
+                mannequinWidth, mannequinHeight, Gravity.END | Gravity.BOTTOM);
+        int mannequinMargin = (int) (10 * getResources().getDisplayMetrics().density);
+        mannequinParams.setMargins(mannequinMargin, mannequinMargin, mannequinMargin, mannequinMargin);
+        previewContainer.addView(mannequinView, mannequinParams);
         root.addView(previewContainer, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -360,6 +369,7 @@ public final class MainActivity extends ComponentActivity {
                 poseStatus = "READY • waiting for body";
                 mainHandler.post(() -> {
                     if (poseOverlayView != null) poseOverlayView.clearPose();
+                    if (mannequinView != null) mannequinView.clearPose();
                     renderStatus();
                 });
                 return;
@@ -393,6 +403,7 @@ public final class MainActivity extends ComponentActivity {
             mainHandler.post(() -> {
                 if (destroyed || poseOverlayView == null) return;
                 poseOverlayView.setPose(smoothScreen, smoothVisibility, width, height);
+                if (mannequinView != null) mannequinView.setPose(smoothWorld, smoothVisibility);
                 renderStatus();
             });
         } catch (Throwable error) {
@@ -475,7 +486,7 @@ public final class MainActivity extends ComponentActivity {
                 + "Tracked person: " + trackedPerson + "\n"
                 + "InstantHMR: NOT INSTALLED / NOT TESTED\n"
                 + "Pose overlay: " + (poseOverlayView == null ? "NOT READY" : "READY") + "\n"
-                + "3D mannequin rig: NOT IMPLEMENTED";
+                + "3D mannequin: OpenGL ES 2.0 • world landmarks";
     }
 
     private void renderStatus() {
@@ -501,6 +512,18 @@ public final class MainActivity extends ComponentActivity {
             cameraError = "Camera permission was not granted";
             renderStatus();
         }
+    }
+
+    @Override
+    protected void onPause() {
+        if (mannequinView != null) mannequinView.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mannequinView != null) mannequinView.onResume();
     }
 
     @Override
