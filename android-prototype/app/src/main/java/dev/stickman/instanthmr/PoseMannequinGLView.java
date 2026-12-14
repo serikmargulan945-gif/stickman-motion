@@ -168,13 +168,18 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             }
             drawHandsAndFeet();
 
-            int[] bodyJoints = {13,14,15,16,25,26,27,28,29,30,31,32};
+            // Exposed wooden articulation caps at shoulders, elbows, wrists,
+            // hips, knees and ankles make the figure read as a jointed artist mannequin.
+            int[] bodyJoints = {11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32};
             for (int index : bodyJoints) {
                 if (valid(index)) {
                     int o = index * 3;
                     float radius = MannequinProportions.jointRadius(index);
+                    float depthScale = (index == 11 || index == 12 || index == 23 || index == 24)
+                            ? 0.88f : 0.92f;
                     drawSphere(points[o], points[o+1], points[o+2],
-                            radius, radius, radius, 0.68f, 0.46f, 0.27f, 1f);
+                            radius, radius, radius * depthScale,
+                            0.66f, 0.43f, 0.25f, 1f);
                 }
             }
         }
