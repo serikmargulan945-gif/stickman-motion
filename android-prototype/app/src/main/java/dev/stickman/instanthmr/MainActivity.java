@@ -415,7 +415,11 @@ public final class MainActivity extends ComponentActivity {
                 try { poseEngine.close(); } catch (Throwable ignored) { }
                 poseEngine = null;
             }
-            mainHandler.post(this::renderStatus);
+            mainHandler.post(() -> {
+                if (poseOverlayView != null) poseOverlayView.clearPose();
+                if (mannequinView != null) mannequinView.clearPose();
+                renderStatus();
+            });
         }
     }
 
