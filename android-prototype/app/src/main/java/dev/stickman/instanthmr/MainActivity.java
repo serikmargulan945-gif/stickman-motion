@@ -116,23 +116,29 @@ public final class MainActivity extends ComponentActivity {
         root.setBackgroundColor(Color.rgb(18, 22, 29));
 
         FrameLayout previewContainer = new FrameLayout(this);
+        // The 3D mannequin is now the primary full-size view.
+        mannequinView = new PoseMannequinGLView(this);
+        previewContainer.addView(mannequinView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        // Keep the live front-camera preview and its 2D pose overlay in a small corner window.
+        int cameraWidth = (int) (148 * getResources().getDisplayMetrics().density);
+        int cameraHeight = (int) (198 * getResources().getDisplayMetrics().density);
+        int cameraMargin = (int) (10 * getResources().getDisplayMetrics().density);
+        FrameLayout.LayoutParams cameraParams = new FrameLayout.LayoutParams(
+                cameraWidth, cameraHeight, Gravity.END | Gravity.TOP);
+        cameraParams.setMargins(cameraMargin, cameraMargin, cameraMargin, cameraMargin);
+
         previewView = new PreviewView(this);
         previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
         previewView.setScaleType(PreviewView.ScaleType.FIT_CENTER);
-        previewContainer.addView(previewView, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        previewView.setBackgroundColor(Color.BLACK);
+        previewContainer.addView(previewView, cameraParams);
+
         poseOverlayView = new PoseOverlayView(this);
         poseOverlayView.setMirrorX(true);
         previewContainer.addView(poseOverlayView, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        mannequinView = new PoseMannequinGLView(this);
-        int mannequinWidth = (int) (132 * getResources().getDisplayMetrics().density);
-        int mannequinHeight = (int) (218 * getResources().getDisplayMetrics().density);
-        FrameLayout.LayoutParams mannequinParams = new FrameLayout.LayoutParams(
-                mannequinWidth, mannequinHeight, Gravity.END | Gravity.BOTTOM);
-        int mannequinMargin = (int) (10 * getResources().getDisplayMetrics().density);
-        mannequinParams.setMargins(mannequinMargin, mannequinMargin, mannequinMargin, mannequinMargin);
-        previewContainer.addView(mannequinView, mannequinParams);
+                cameraWidth, cameraHeight, Gravity.END | Gravity.TOP));
         root.addView(previewContainer, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -169,8 +175,8 @@ public final class MainActivity extends ComponentActivity {
                 "4. Подвигайся перед камерой: изображение не должно зависать.\n" +
                 "5. Проверь, меняются ли Frames и FPS.\n" +
                 "6. Убедись, что RGB frame не равен 0x0 и Conversion показывает PASS.\n\n" +
-                "Скелет отображается поверх камеры, а миниатюрная 3D-модель в углу повторяет мировые координаты суставов. " +
-                "Это базовая модель захвата движения, не полноценная реконструкция поверхности тела."
+                "Большая область показывает 3D-манекен, а камера и скелет Pose 33 находятся в маленьком окне справа сверху. " +
+                "Манекен повторяет мировые координаты суставов; это процедурная модель, не реконструкция поверхности тела."
         );
         panelContent.addView(instructions);
         panel.addView(panelContent);
