@@ -35,7 +35,7 @@ public final class PoseLandmarkSmoother {
         for (int i = 0; i < LANDMARKS; i++) {
             int offset = i * 3;
             float v = finiteClamp(visibilityInput[i]);
-            visibility[i] = v;
+            visibility[i] = v >= MIN_VISIBILITY ? v : 0f;
             boolean valid = v >= MIN_VISIBILITY
                     && finite(screenInput[offset]) && finite(screenInput[offset + 1])
                     && finite(screenInput[offset + 2])
