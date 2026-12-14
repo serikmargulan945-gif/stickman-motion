@@ -34,6 +34,18 @@ public class MannequinProportionsTest {
         assertEquals(0.29f, MannequinProportions.torsoHalfWidth(1.0f), 0.0001f);
     }
 
+    @Test public void pelvisScaleChangesLowerTorsoWithoutExtremeDistortion() {
+        float narrow = MannequinProportions.pelvisScaleForTorso(0.25f, 0.14f);
+        float wide = MannequinProportions.pelvisScaleForTorso(0.25f, 0.21f);
+        assertTrue(wide > narrow);
+        assertEquals(0.65f,
+                MannequinProportions.pelvisScaleForTorso(0.29f, 0.01f), 0.0001f);
+        assertEquals(1.35f,
+                MannequinProportions.pelvisScaleForTorso(0.19f, 0.50f), 0.0001f);
+        assertEquals(1f,
+                MannequinProportions.pelvisScaleForTorso(Float.NaN, 0.18f), 0f);
+    }
+
     @Test public void pelvisWidthScalesWithHipSpanAndStaysBounded() {
         assertTrue(MannequinProportions.pelvisHalfWidth(0.40f)
                 > MannequinProportions.pelvisHalfWidth(0.25f));
