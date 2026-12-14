@@ -25,6 +25,18 @@ public final class MannequinProportions {
         return clamp(hipSpan * 0.58f, 0.13f, 0.22f);
     }
 
+    /**
+     * Ratio used to reshape only the lower torso rings around the measured pelvis.
+     * The bounds prevent noisy hip landmarks from producing a pinched or oversized body.
+     */
+    public static float pelvisScaleForTorso(float torsoHalfWidth, float pelvisHalfWidth) {
+        if (!Float.isFinite(torsoHalfWidth) || torsoHalfWidth <= 0f
+                || !Float.isFinite(pelvisHalfWidth) || pelvisHalfWidth <= 0f) {
+            return 1f;
+        }
+        return clamp(pelvisHalfWidth / (torsoHalfWidth * 0.84f), 0.65f, 1.35f);
+    }
+
     private static float clamp(float value, float min, float max) {
         if (!Float.isFinite(value)) return min;
         return Math.max(min, Math.min(max, value));
