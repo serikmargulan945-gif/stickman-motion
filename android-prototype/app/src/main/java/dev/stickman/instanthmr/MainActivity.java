@@ -122,8 +122,13 @@ public final class MainActivity extends ComponentActivity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         // Keep the live front-camera preview and its 2D pose overlay in a small corner window.
-        int cameraWidth = (int) (148 * getResources().getDisplayMetrics().density);
-        int cameraHeight = (int) (198 * getResources().getDisplayMetrics().density);
+        boolean landscape = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE;
+        // Keep the PiP window aligned with the current screen orientation.
+        int cameraWidth = (int) ((landscape ? 198 : 148)
+                * getResources().getDisplayMetrics().density);
+        int cameraHeight = (int) ((landscape ? 148 : 198)
+                * getResources().getDisplayMetrics().density);
         int cameraMargin = (int) (10 * getResources().getDisplayMetrics().density);
         FrameLayout.LayoutParams cameraParams = new FrameLayout.LayoutParams(
                 cameraWidth, cameraHeight, Gravity.END | Gravity.TOP);
