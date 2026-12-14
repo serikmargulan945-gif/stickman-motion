@@ -353,7 +353,6 @@ public final class MainActivity extends ComponentActivity {
             poseLandmarkCount = PoseLandmarkerEngine.LANDMARK_COUNT;
             poseSmoother.update(pose.normalizedXyz, pose.worldXyz, pose.visibility, timestampMs);
             float[] smoothScreen = poseSmoother.screen();
-            float[] smoothWorld = poseSmoother.world();
             float[] smoothVisibility = poseSmoother.visibility();
 
             float sum = 0f;
@@ -450,7 +449,7 @@ public final class MainActivity extends ComponentActivity {
                 + "Pose inference frames: " + analyzedPoseFrames + " • landmarks=" + poseLandmarkCount + "\n"
                 + "Tracked person: " + trackedPerson + "\n"
                 + "InstantHMR: NOT INSTALLED / NOT TESTED\n"
-                + "Pose overlay: " + (poseOverlayView == null ? "NOT READY" : "READY") + "\\n"
+                + "Pose overlay: " + (poseOverlayView == null ? "NOT READY" : "READY") + "\n"
                 + "3D mannequin rig: NOT IMPLEMENTED";
     }
 
