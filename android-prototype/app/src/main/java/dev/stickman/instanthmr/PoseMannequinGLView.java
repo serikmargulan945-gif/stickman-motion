@@ -140,7 +140,8 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             for (int[] link : LINKS) {
                 int a = link[0], b = link[1];
                 if (valid(a) && valid(b)) {
-                    drawBone(a, b, 0.065f, 0.16f, 0.58f, 0.92f, 1f);
+                    float radius = MannequinProportions.boneRadius(a, b);
+                    drawBone(a, b, radius, 0.16f, 0.58f, 0.92f, 1f);
                 }
             }
             drawHandsAndFeet();
@@ -149,8 +150,9 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             for (int index : bodyJoints) {
                 if (valid(index)) {
                     int o = index * 3;
+                    float radius = MannequinProportions.jointRadius(index);
                     drawSphere(points[o], points[o+1], points[o+2],
-                            0.075f, 0.075f, 0.075f, 0.86f, 0.94f, 1f, 1f);
+                            radius, radius, radius, 0.86f, 0.94f, 1f, 1f);
                 }
             }
         }
