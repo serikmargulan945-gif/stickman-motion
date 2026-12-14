@@ -22,7 +22,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           html = Path("index.html").read_text(encoding="utf-8")
-          marker = '<script type="module>'
+          marker = '<script type="module">'
           start = html.find(marker)
           if start < 0:
               raise SystemExit("Module script not found in index.html")
