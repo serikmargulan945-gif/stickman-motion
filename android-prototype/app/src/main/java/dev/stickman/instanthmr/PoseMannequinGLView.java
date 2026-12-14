@@ -344,7 +344,8 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             } else if (dy < 0f) {
                 Matrix.rotateM(model, 0, 180f, 1f, 0f, 0f);
             }
-            Matrix.scaleM(model, 0, radius, length * 0.62f, radius);
+            // taperedLimb spans local Y=-0.5..0.5, so scale to the measured segment length.
+            Matrix.scaleM(model, 0, radius, length * 1.08f, radius);
             // Tapered lathe profile gives each wooden limb a broad center and rounded ends.
             drawMesh(limbMesh, red, green, blue, alpha);
         }
