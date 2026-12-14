@@ -151,13 +151,16 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 float shoulderSpan = distance(lx, ly, lz, rx, ry, rz);
                 float hipSpan = distance(lhipX, lhipY, lhipZ, rhipX, rhipY, rhipZ);
                 float torsoWidth = MannequinProportions.torsoHalfWidth(shoulderSpan);
+                float pelvisWidth = MannequinProportions.pelvisHalfWidth(hipSpan);
+                float pelvisScale = MannequinProportions.pelvisScaleForTorso(
+                        torsoWidth, pelvisWidth);
                 float torsoDepth = torsoWidth * 0.58f;
                 // One tapered mesh creates a continuous wooden chest, waist and pelvis.
                 // Keep its upper scale tied to shoulder width: using max(chest, pelvis)
                 // here made the whole chest too broad when the hips were wider.
                 // The mesh's lower rings provide the natural pelvis flare.
                 drawTorsoBetween(sx, sy, sz, hx, hy, hz,
-                        torsoWidth, torsoDepth, 0.78f, 0.59f, 0.37f);
+                        torsoWidth, torsoDepth, pelvisScale, 0.78f, 0.59f, 0.37f);
             }
 
             for (int[] link : LINKS) {
@@ -378,7 +381,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
 
         private void drawTorsoBetween(float ax, float ay, float az,
                                       float bx, float by, float bz,
-                                      float width, float depth,
+                                      float width, float depth, float pelvisScale,
                                       float red, float green, float blue) {
             float dx = bx - ax, dy = by - ay, dz = bz - az;
             float length = (float)Math.sqrt(dx*dx + dy*dy + dz*dz);
@@ -395,6 +398,9 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 Matrix.rotateM(model, 0, 180f, 1f, 0f, 0f);
             }
             Matrix.scaleM(model, 0, width, length * 0.58f, depth);
+            // Keep the chest tied to shoulder width while smoothly reshaping
+            // only the bottom two torso rings from the measured hip span.
+            torsoMesh.setPelvisScale(pelvisScale);
             drawMesh(torsoMesh, red, green, blue, 1f);
         }
 
@@ -497,8 +503,16 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         final FloatBuffer vertices;
         final ShortBuffer indices;
         final int indexCount;
+        final float[] baseVertices;
+        final int torsoSlices;
 
         Mesh(float[] vertexData, short[] indexData) {
+            this(vertexData, indexData, 0);
+        }
+
+        Mesh(float[] vertexData, short[] indexData, int torsoSlices) {
+            this.torsoSlices = torsoSlices;
+            this.baseVertices = vertexData.clone();
             vertices = ByteBuffer.allocateDirect(vertexData.length * 4)
                     .order(ByteOrder.nativeOrder()).asFloatBuffer();
             vertices.put(vertexData).position(0);
@@ -506,6 +520,24 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                     .order(ByteOrder.nativeOrder()).asShortBuffer();
             indices.put(indexData).position(0);
             indexCount = indexData.length;
+        }
+
+        void setPelvisScale(float scale) {
+            if (torsoSlices <= 0) return;
+            float safeScale = Math.max(0.65f, Math.min(1.35f, scale));
+            int verticesPerRing = torsoSlices + 1;
+            // Ring 4 transitions into the pelvis; ring 5 reaches the measured hip width.
+            for (int ring = 0; ring < 6; ring++) {
+                float blend = ring < 4 ? 0f : (ring == 4 ? 0.55f : 1f);
+                float ringScale = 1f + (safeScale - 1f) * blend;
+                for (int slice = 0; slice < verticesPerRing; slice++) {
+                    int offset = (ring * verticesPerRing + slice) * 3;
+                    vertices.put(offset, baseVertices[offset] * ringScale);
+                    vertices.put(offset + 1, baseVertices[offset + 1]);
+                    vertices.put(offset + 2, baseVertices[offset + 2] * ringScale);
+                }
+            }
+            vertices.position(0);
         }
 
         void draw(int positionHandle) {
@@ -572,7 +604,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                     indices[cursor++] = (short)(b + 1);
                 }
             }
-            return new Mesh(vertices, indices);
+            return new Mesh(vertices, indices, slices);
         }
 
         static Mesh taperedLimb(int slices) {
