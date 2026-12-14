@@ -132,7 +132,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 float hy = (points[70] + points[73]) * 0.5f;
                 float hz = (points[71] + points[74]) * 0.5f;
                 drawOrientedEllipsoidBetween(sx, sy, sz, hx, hy, hz,
-                        0.25f, 0.15f, 0.12f, 0.48f, 0.88f, 1f);
+                        0.25f, 0.15f, 0.12f, 0.48f, 0.88f);
                 drawSphere(hx, hy, hz, 0.23f, 0.15f, 0.15f,
                         0.10f, 0.34f, 0.66f, 1f);
             }
