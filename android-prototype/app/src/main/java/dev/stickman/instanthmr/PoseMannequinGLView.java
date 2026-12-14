@@ -145,16 +145,12 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 float hipSpan = distance(lhipX, lhipY, lhipZ, rhipX, rhipY, rhipZ);
                 float torsoWidth = MannequinProportions.torsoHalfWidth(shoulderSpan);
                 float torsoDepth = torsoWidth * 0.58f;
-                float waistX = sx + (hx - sx) * 0.48f;
-                float waistY = sy + (hy - sy) * 0.48f;
-                float waistZ = sz + (hz - sz) * 0.48f;
-
                 // One tapered mesh creates a continuous wooden chest, waist and pelvis.
-                // Its lower profile widens toward the hips instead of stacking separate spheres.
-                float pelvisWidth = MannequinProportions.pelvisHalfWidth(hipSpan);
+                // Keep its upper scale tied to shoulder width: using max(chest, pelvis)
+                // here made the whole chest too broad when the hips were wider.
+                // The mesh's lower rings provide the natural pelvis flare.
                 drawTorsoBetween(sx, sy, sz, hx, hy, hz,
-                        Math.max(torsoWidth, pelvisWidth), torsoDepth,
-                        0.78f, 0.59f, 0.37f);
+                        torsoWidth, torsoDepth, 0.78f, 0.59f, 0.37f);
             }
 
             for (int[] link : LINKS) {
