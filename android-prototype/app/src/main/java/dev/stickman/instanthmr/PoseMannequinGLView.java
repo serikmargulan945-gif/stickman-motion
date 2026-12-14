@@ -257,9 +257,22 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 return;
             }
 
-            // Slightly elongated skull volume; all coordinates remain pose-driven.
-            drawSphere(hx, hy, hz, 0.17f, 0.22f, 0.16f,
-                    0.84f, 0.68f, 0.46f, 1f);
+            // Rotate the oval wooden head with the ear-to-ear axis so it follows
+            // visible head roll instead of remaining rigidly upright.
+            float headRoll = 0f;
+            if (leftEar && rightEar) {
+                float earDx = points[rightEarOffset] - points[leftEarOffset];
+                float earDy = points[rightEarOffset + 1] - points[leftEarOffset + 1];
+                if (Float.isFinite(earDx) && Float.isFinite(earDy)
+                        && Math.abs(earDx) + Math.abs(earDy) > 0.0001f) {
+                    headRoll = (float)Math.toDegrees(Math.atan2(earDy, earDx));
+                }
+            }
+            Matrix.setIdentityM(model, 0);
+            Matrix.translateM(model, 0, hx, hy, hz);
+            Matrix.rotateM(model, 0, headRoll, 0f, 0f, 1f);
+            Matrix.scaleM(model, 0, 0.17f, 0.22f, 0.16f);
+            drawMesh(sphere, 0.84f, 0.68f, 0.46f, 1f);
 
             if (shoulders) {
                 float sx = (points[33] + points[36]) * 0.5f;
