@@ -185,11 +185,27 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         }
 
         private void drawHandsAndFeet() {
-            // Palm and foot ellipsoids follow their measured landmark direction.
-            if (valid(15) && valid(19)) drawOrientedVolume(15, 19, 0.060f, 0.055f, 0.035f);
-            if (valid(16) && valid(20)) drawOrientedVolume(16, 20, 0.060f, 0.055f, 0.035f);
-            if (valid(27) && valid(31)) drawOrientedVolume(27, 31, 0.075f, 0.105f, 0.045f);
-            if (valid(28) && valid(32)) drawOrientedVolume(28, 32, 0.075f, 0.105f, 0.045f);
+            // Build a palm from the wrist and the spread of thumb/index/pinky landmarks.
+            drawPalm(15, 19, 17, 21);
+            drawPalm(16, 20, 18, 22);
+            // Feet extend from heel toward the foot-index landmark.
+            if (valid(29) && valid(31)) drawOrientedVolume(29, 31, 0.078f, 0.12f, 0.052f);
+            if (valid(30) && valid(32)) drawOrientedVolume(30, 32, 0.078f, 0.12f, 0.052f);
+        }
+
+        private void drawPalm(int wrist, int index, int pinky, int thumb) {
+            if (!valid(wrist) || !valid(index) || !valid(pinky) || !valid(thumb)) return;
+            int w = wrist * 3, i = index * 3, p = pinky * 3, t = thumb * 3;
+            float tipX = (points[i] + points[p] + points[t]) / 3f;
+            float tipY = (points[i+1] + points[p+1] + points[t+1]) / 3f;
+            float tipZ = (points[i+2] + points[p+2] + points[t+2]) / 3f;
+            float dx = tipX - points[w], dy = tipY - points[w+1], dz = tipZ - points[w+2];
+            float length = (float)Math.sqrt(dx*dx + dy*dy + dz*dz);
+            float spread = distance(points[i], points[i+1], points[i+2],
+                    points[p], points[p+1], points[p+2]);
+            if (!Float.isFinite(length) || length < 0.015f) return;
+            float width = Math.max(0.045f, Math.min(0.095f, spread * 0.72f));
+            drawOrientedVolume(wrist, index, width, length * 0.48f, width * 0.58f);
         }
 
         private void drawOrientedVolume(int a, int b, float radius, float halfLength,
