@@ -15,8 +15,8 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 /**
- * Small real-time 3D mannequin preview driven by MediaPipe's hip-relative world landmarks.
- * The camera view remains the main view; this renderer is intended for a small picture-in-picture.
+ * Full-size wooden artist mannequin driven by MediaPipe's hip-relative world landmarks.
+ * The live camera is displayed separately as a small picture-in-picture.
  */
 public final class PoseMannequinGLView extends GLSurfaceView {
     private final MannequinRenderer mannequinRenderer;
@@ -147,7 +147,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
 
                 // Upper chest tapers into a narrower waist; both volumes overlap softly.
                 drawOrientedEllipsoidBetween(sx, sy, sz, waistX, waistY, waistZ,
-                        torsoWidth, torsoDepth, 0.16f, 0.58f, 0.91f);
+                        torsoWidth, torsoDepth, 0.78f, 0.59f, 0.37f);
                 drawOrientedEllipsoidBetween(waistX, waistY, waistZ, hx, hy, hz,
                         torsoWidth * 0.78f, torsoDepth * 0.88f,
                         0.16f, 0.58f, 0.91f);
@@ -167,7 +167,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 if ((a == 11 && b == 23) || (a == 12 && b == 24) || (a == 23 && b == 24)) continue;
                 if (valid(a) && valid(b)) {
                     float radius = MannequinProportions.boneRadius(a, b);
-                    drawBone(a, b, radius, 0.16f, 0.58f, 0.92f, 1f);
+                    drawBone(a, b, radius, 0.72f, 0.53f, 0.32f, 1f);
                 }
             }
             drawHandsAndFeet();
@@ -178,7 +178,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                     int o = index * 3;
                     float radius = MannequinProportions.jointRadius(index);
                     drawSphere(points[o], points[o+1], points[o+2],
-                            radius, radius, radius, 0.86f, 0.94f, 1f, 1f);
+                            radius, radius, radius, 0.68f, 0.46f, 0.27f, 1f);
                 }
             }
         }
@@ -213,7 +213,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             }
             Matrix.scaleM(model, 0, radius, Math.max(halfLength, length * 0.5f),
                     depth);
-            drawMesh(sphere, 0.72f, 0.84f, 0.96f, 1f);
+            drawMesh(sphere, 0.78f, 0.59f, 0.36f, 1f);
         }
 
         private void drawHeadAndNeck() {
@@ -240,7 +240,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
 
             // Slightly elongated skull volume; all coordinates remain pose-driven.
             drawSphere(hx, hy, hz, 0.17f, 0.22f, 0.16f,
-                    0.90f, 0.94f, 1.0f, 1f);
+                    0.84f, 0.68f, 0.46f, 1f);
 
             if (shoulders) {
                 float sx = (points[33] + points[36]) * 0.5f;
@@ -248,7 +248,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 float sz = (points[35] + points[38]) * 0.5f;
                 float neckTopY = hy - 0.17f;
                 drawBoneBetween(sx, sy, sz, hx, neckTopY, hz,
-                        0.075f, 0.12f, 0.48f, 0.88f, 1f);
+                        0.075f, 0.12f, 0.67f, 0.47f, 0.27f);
             }
         }
 
@@ -321,8 +321,9 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             } else if (dy < 0f) {
                 Matrix.rotateM(model, 0, 180f, 1f, 0f, 0f);
             }
-            Matrix.scaleM(model, 0, radius, length, radius);
-            drawMesh(cylinder, red, green, blue, alpha);
+            Matrix.scaleM(model, 0, radius, length * 0.62f, radius);
+            // Rounded wooden limb pieces instead of thin straight cylinders.
+            drawMesh(sphere, red, green, blue, alpha);
         }
 
         private void drawMesh(Mesh mesh, float red, float green, float blue, float alpha) {
