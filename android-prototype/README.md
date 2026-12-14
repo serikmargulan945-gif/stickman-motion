@@ -11,7 +11,7 @@ This is an isolated native Android prototype. It does not replace or modify the 
 - Limits inference to one pending frame so slow inference does not build an unbounded queue.
 - Extracts 33 screen-space and 33 relative world-space landmarks for one person.
 - Draws the filtered Pose-33 skeleton over the camera preview.
-- Renders a live OpenGL ES 2.0 3D mannequin in a small picture-in-picture panel, driven by hip-relative world landmarks (head, torso, limbs and joint volumes).
+- Renders a live OpenGL ES 2.0 3D mannequin in a small picture-in-picture panel, driven by hip-relative world landmarks (ear-based head center, neck, torso, limbs, palms, feet and joint volumes).
 - Applies a visibility-aware, time-aware EMA filter to reduce landmark jitter and resets after a long tracking gap.
 - Displays camera, conversion, FPS, pose and ONNX Runtime diagnostics; the report can be copied from the app.
 - Runs an ONNX Runtime identity smoke test only. This is not the InstantHMR network.
@@ -30,7 +30,7 @@ This is an isolated native Android prototype. It does not replace or modify the 
 GitHub Actions builds a debug APK on branch `experiment/instanthmr-android`:
 
 1. Open the repository's Actions tab.
-2. Select **Build InstantHMR Android camera test**.
+2. Select **Build Stickman Motion Android prototype**.
 3. Open the latest successful run on branch `experiment/instanthmr-android`.
 4. Download artifact `instanthmr-camera-test-debug`.
 
