@@ -116,15 +116,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             if (world == null || visible == null) return;
             System.arraycopy(visible, 0, visibility, 0, 33);
 
-            float hipX = (world[23 * 3] + world[24 * 3]) * 0.5f;
-            float hipY = (world[23 * 3 + 1] + world[24 * 3 + 1]) * 0.5f;
-            float hipZ = (world[23 * 3 + 2] + world[24 * 3 + 2]) * 0.5f;
-            for (int i = 0; i < 33; i++) {
-                int o = i * 3;
-                points[o] = (world[o] - hipX) * 1.8f;
-                points[o + 1] = (world[o + 1] - hipY) * 1.8f;
-                points[o + 2] = (world[o + 2] - hipZ) * 1.8f;
-            }
+            PoseWorldMapper.centerAndScale(world, points, 1.8f);
 
             GLES20.glUseProgram(program);
             // Core body volumes.
