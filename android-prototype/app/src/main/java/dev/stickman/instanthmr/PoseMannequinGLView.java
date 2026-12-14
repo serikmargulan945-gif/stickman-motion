@@ -145,6 +145,8 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                     drawBone(a, b, 0.065f, 0.16f, 0.58f, 0.92f, 1f);
                 }
             }
+            drawHandsAndFeet();
+
             int[] bodyJoints = {11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32};
             for (int index : bodyJoints) {
                 if (valid(index)) {
@@ -153,6 +155,31 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                             0.075f, 0.075f, 0.075f, 0.86f, 0.94f, 1f, 1f);
                 }
             }
+        }
+
+        private void drawHandsAndFeet() {
+            // Add simple palm volumes between wrists and index-finger bases.
+            if (valid(15) && valid(19)) {
+                drawMidpointVolume(15, 19, 0.070f, 0.045f, 0.085f);
+            }
+            if (valid(16) && valid(20)) {
+                drawMidpointVolume(16, 20, 0.070f, 0.045f, 0.085f);
+            }
+            // Feet extend from ankle toward the foot-index landmark.
+            if (valid(27) && valid(31)) {
+                drawMidpointVolume(27, 31, 0.085f, 0.045f, 0.135f);
+            }
+            if (valid(28) && valid(32)) {
+                drawMidpointVolume(28, 32, 0.085f, 0.045f, 0.135f);
+            }
+        }
+
+        private void drawMidpointVolume(int a, int b, float sx, float sy, float sz) {
+            int ao = a * 3, bo = b * 3;
+            drawSphere((points[ao] + points[bo]) * 0.5f,
+                    (points[ao+1] + points[bo+1]) * 0.5f,
+                    (points[ao+2] + points[bo+2]) * 0.5f,
+                    sx, sy, sz, 0.72f, 0.84f, 0.96f, 1f);
         }
 
         private void drawHeadAndNeck() {
