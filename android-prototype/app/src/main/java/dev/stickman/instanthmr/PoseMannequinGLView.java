@@ -268,9 +268,26 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                     headRoll = (float)Math.toDegrees(Math.atan2(earDy, earDx));
                 }
             }
+            // Estimate head yaw from the nose offset relative to the ear midpoint.
+            // Clamp the estimate because a single RGB camera cannot measure hidden-side rotation exactly.
+            float headYaw = 0f;
+            if (leftEar && rightEar && nose) {
+                float earSpan = (float)Math.sqrt(
+                        (points[rightEarOffset] - points[leftEarOffset])
+                                * (points[rightEarOffset] - points[leftEarOffset])
+                        + (points[rightEarOffset + 1] - points[leftEarOffset + 1])
+                                * (points[rightEarOffset + 1] - points[leftEarOffset + 1]));
+                float noseOffset = points[0] - hx;
+                if (Float.isFinite(earSpan) && earSpan > 0.015f
+                        && Float.isFinite(noseOffset)) {
+                    float normalizedOffset = noseOffset / earSpan;
+                    headYaw = Math.max(-28f, Math.min(28f, normalizedOffset * 55f));
+                }
+            }
             Matrix.setIdentityM(model, 0);
             Matrix.translateM(model, 0, hx, hy, hz);
             Matrix.rotateM(model, 0, headRoll, 0f, 0f, 1f);
+            Matrix.rotateM(model, 0, headYaw, 0f, 1f, 0f);
             Matrix.scaleM(model, 0, 0.17f, 0.22f, 0.16f);
             drawMesh(sphere, 0.84f, 0.68f, 0.46f, 1f);
 
