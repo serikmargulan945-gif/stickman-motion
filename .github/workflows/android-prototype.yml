@@ -7,6 +7,7 @@ on:
       - experiment/instanthmr-android
     paths:
       - "android-prototype/**"
+      - "index.html"
       - ".github/workflows/android-prototype.yml"
 
 jobs:
@@ -15,6 +16,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Check browser JavaScript module syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          marker = '<script type="module>'
+          start = html.find(marker)
+          if start < 0:
+              raise SystemExit("Module script not found in index.html")
+          start += len(marker)
+          end = html.find("</script>", start)
+          if end < 0:
+              raise SystemExit("Module script closing tag not found")
+          Path("/tmp/stickman-motion-module.js").write_text(html[start:end], encoding="utf-8")
+          PY
+          node --check --input-type=module < /tmp/stickman-motion-module.js
+
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
