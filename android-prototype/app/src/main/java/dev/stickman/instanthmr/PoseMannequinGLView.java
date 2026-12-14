@@ -111,8 +111,10 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
             GLES20.glViewport(0, 0, width, height);
             float aspect = width / (float) Math.max(1, height);
-            // Portrait needs more vertical room; landscape can use a closer framing.
-            float halfHeight = aspect < 0.75f ? 2.15f : 1.55f;
+            // Preserve enough vertical room for the complete mannequin in both
+            // orientations. Landscape gains horizontal space from the wider aspect
+            // ratio instead of zooming in and clipping the head or feet.
+            float halfHeight = 2.15f;
             float halfWidth = halfHeight * aspect;
             Matrix.orthoM(projection, 0, -halfWidth, halfWidth,
                     -halfHeight, halfHeight, 1f, 12f);
