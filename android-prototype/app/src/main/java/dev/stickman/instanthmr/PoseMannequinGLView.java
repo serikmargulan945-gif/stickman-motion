@@ -67,6 +67,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         private Mesh sphere;
         private Mesh cylinder;
         private Mesh torsoMesh;
+        private Mesh limbMesh;
 
         void setPose(float[] world, float[] visible) {
             if (world == null || world.length != 99 || visible == null || visible.length != 33) {
@@ -98,6 +99,7 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             sphere = Mesh.sphere(12, 18);
             cylinder = Mesh.cylinder(18);
             torsoMesh = Mesh.taperedTorso(24);
+            limbMesh = Mesh.taperedLimb(18);
             Matrix.setLookAtM(view, 0, 0f, 0f, 6f, 0f, 0f, 0f, 0f, 1f, 0f);
         }
 
@@ -338,8 +340,8 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                 Matrix.rotateM(model, 0, 180f, 1f, 0f, 0f);
             }
             Matrix.scaleM(model, 0, radius, length * 0.62f, radius);
-            // Rounded wooden limb pieces instead of thin straight cylinders.
-            drawMesh(sphere, red, green, blue, alpha);
+            // Tapered lathe profile gives each wooden limb a broad center and rounded ends.
+            drawMesh(limbMesh, red, green, blue, alpha);
         }
 
         private void drawMesh(Mesh mesh, float red, float green, float blue, float alpha) {
@@ -446,6 +448,37 @@ public final class PoseMannequinGLView extends GLSurfaceView {
                     vertices[cursor++] = (float)Math.cos(angle) * radius[ring];
                     vertices[cursor++] = y[ring];
                     vertices[cursor++] = (float)Math.sin(angle) * radius[ring] * 0.72f;
+                }
+            }
+            short[] indices = new short[(y.length - 1) * slices * 6];
+            cursor = 0;
+            for (int ring = 0; ring < y.length - 1; ring++) {
+                for (int slice = 0; slice < slices; slice++) {
+                    short a = (short)(ring * (slices + 1) + slice);
+                    short b = (short)(a + slices + 1);
+                    indices[cursor++] = a;
+                    indices[cursor++] = b;
+                    indices[cursor++] = (short)(a + 1);
+                    indices[cursor++] = (short)(a + 1);
+                    indices[cursor++] = b;
+                    indices[cursor++] = (short)(b + 1);
+                }
+            }
+            return new Mesh(vertices, indices);
+        }
+
+        static Mesh taperedLimb(int slices) {
+            // Rounded wooden segment: narrow at joint ends, fuller through the middle.
+            final float[] y = {-0.50f, -0.44f, -0.30f, 0.0f, 0.30f, 0.44f, 0.50f};
+            final float[] radius = {0.24f, 0.62f, 0.88f, 1.00f, 0.88f, 0.62f, 0.24f};
+            float[] vertices = new float[y.length * (slices + 1) * 3];
+            int cursor = 0;
+            for (int ring = 0; ring < y.length; ring++) {
+                for (int slice = 0; slice <= slices; slice++) {
+                    double angle = 2.0 * Math.PI * slice / slices;
+                    vertices[cursor++] = (float)Math.cos(angle) * radius[ring];
+                    vertices[cursor++] = y[ring];
+                    vertices[cursor++] = (float)Math.sin(angle) * radius[ring];
                 }
             }
             short[] indices = new short[(y.length - 1) * slices * 6];
