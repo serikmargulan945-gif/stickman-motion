@@ -102,7 +102,8 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
             GLES20.glViewport(0, 0, width, height);
             float aspect = width / (float) Math.max(1, height);
-            float halfHeight = 1.85f;
+            // Portrait needs more vertical room; landscape can use a closer framing.
+            float halfHeight = aspect < 0.75f ? 2.15f : 1.55f;
             float halfWidth = halfHeight * aspect;
             Matrix.orthoM(projection, 0, -halfWidth, halfWidth,
                     -halfHeight, halfHeight, 1f, 12f);
@@ -153,9 +154,10 @@ public final class PoseMannequinGLView extends GLSurfaceView {
 
                 // A crosswise pelvis volume follows the actual hip span.
                 if (hipSpan > 0.015f) {
+                    float pelvisThickness = Math.max(0.11f, Math.min(0.18f, hipSpan * 0.28f));
                     drawOrientedEllipsoidBetween(lhipX, lhipY, lhipZ,
                             rhipX, rhipY, rhipZ,
-                            0.14f, 0.13f, 0.16f, 0.58f, 0.91f);
+                            pelvisThickness, 0.13f, 0.16f, 0.58f, 0.91f);
                 }
             }
 
@@ -222,9 +224,12 @@ public final class PoseMannequinGLView extends GLSurfaceView {
 
             float hx, hy, hz;
             if (leftEar && rightEar) {
-                hx = (points[21] + points[24]) * 0.5f;
-                hy = (points[22] + points[25]) * 0.5f;
-                hz = (points[23] + points[26]) * 0.5f;
+                // MediaPipe ear landmarks are 7 and 8. Indices 21 and 22 are hand landmarks.
+                int leftEarOffset = 7 * 3;
+                int rightEarOffset = 8 * 3;
+                hx = (points[leftEarOffset] + points[rightEarOffset]) * 0.5f;
+                hy = (points[leftEarOffset + 1] + points[rightEarOffset + 1]) * 0.5f;
+                hz = (points[leftEarOffset + 2] + points[rightEarOffset + 2]) * 0.5f;
             } else if (nose) {
                 hx = points[0];
                 hy = points[1] + 0.13f;
