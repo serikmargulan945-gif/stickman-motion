@@ -1,51 +1,55 @@
-# InstantHMR Android camera proof of concept
+# Stickman Motion — Android camera and pose prototype
 
-This is an isolated native Android test app. It does not replace or modify the published web game.
+This is an isolated native Android prototype. It does not replace or modify the published web game.
 
-## Current scope
+## Current implementation
 
-- Opens the front camera using CameraX.
-- Keeps the camera preview visible in portrait or landscape.
-- Counts analyzed camera frames and reports approximate FPS.
-- Initialises ONNX Runtime on-device and displays its version and available execution providers.
-- Includes ONNX Runtime for Android as the inference runtime dependency.
-- Does not request internet permission; camera frames are not uploaded.
-- Does **not** run InstantHMR yet. The screen explicitly reports that the model is not connected.
+- Opens the front camera with CameraX and keeps the real camera image visible.
+- Supports portrait and landscape through the Android display configuration.
+- Converts camera YUV frames into upright, downsampled RGB24.
+- Runs MediaPipe Pose Landmarker Lite on a dedicated single-thread executor, separate from CameraX frame analysis.
+- Limits inference to one pending frame so slow inference does not build an unbounded queue.
+- Extracts 33 screen-space and 33 relative world-space landmarks for one person.
+- Draws the filtered Pose-33 skeleton over the camera preview.
+- Applies a visibility-aware, time-aware EMA filter to reduce landmark jitter and resets after a long tracking gap.
+- Displays camera, conversion, FPS, pose and ONNX Runtime diagnostics; the report can be copied from the app.
+- Runs an ONNX Runtime identity smoke test only. This is not the InstantHMR network.
+- Does not upload camera frames. No internet permission is requested by the app manifest.
+
+## Important limitations
+
+- The current Android app is a 2D pose-tracking prototype. It does not yet contain a full 3D mannequin, a humanoid rig, or motion retargeting.
+- Pose Landmarker Lite is a 33-point single-person tracker, not InstantHMR/MHR. Its world landmarks are hip-relative estimates, not absolute camera-space measurements.
+- A single front camera cannot directly observe body parts hidden behind the torso; occluded joints are estimated and may be inaccurate.
+- Preview/overlay alignment is based on an upright image and FIT_CENTER geometry. It still needs verification on the target phone in both orientations.
+- End-to-end inference FPS, latency, heat and long-session stability have not yet been measured on the target phone.
 
 ## Build
 
-A GitHub Actions workflow builds a debug APK:
+GitHub Actions builds a debug APK on branch `experiment/instanthmr-android`:
 
 1. Open the repository's Actions tab.
 2. Select **Build InstantHMR Android camera test**.
 3. Open the latest successful run on branch `experiment/instanthmr-android`.
 4. Download artifact `instanthmr-camera-test-debug`.
 
-The workflow is also triggered by changes to this folder on the experiment branch.
+The workflow runs JVM unit tests, builds the debug APK and uploads the artifact.
 
 ## Next engineering stage
 
-InstantHMR is not a single model file that can be called with an unprocessed camera frame. Its current pipeline requires:
-- person detection and bounding boxes;
-- RGB crop generation and ImageNet normalisation;
-- camera conditioning (`cliff_cond`) and focal-length handling;
-- the InstantHMR network / kinematic-fit graph;
-- the separate `mhr-body.onnx` graph to decode 3D joints and mesh;
-- temporal pose filtering for stable video.
+1. Verify camera-to-overlay alignment on the target phone in portrait and landscape.
+2. Add a stable 3D mannequin renderer and map Pose-33 joints to a humanoid rig.
+3. Validate full-body tracking and limb motion before adding higher-cost 3D reconstruction.
+4. Only then evaluate InstantHMR/MHR as an optional higher-detail path.
 
-The upstream reference implementation is Python/OpenCV + RF-DETR + ONNX Runtime. Porting the detector, preprocessing, model metadata handling and MHR decoder to Android is the next substantial task. The upstream benchmark is for the model graph on a Galaxy S23 NPU; it is not a measured end-to-end result for this app or the target phone.
+InstantHMR is not a single model file. Its upstream pipeline requires person detection, crop generation, camera conditioning, the model graph and a separate MHR decoder. The model weights and MHR decoder are under the SAM License; review the exact licence and intended-use conditions before bundling any weights. No InstantHMR weights are included in this prototype.
 
-## Licensing
+## Phone verification checklist
 
-The upstream code is Apache-2.0 except noted components. Model weights and `mhr-body.onnx` are under the SAM License. The `nano`, `tiny`, `small` and `medium` weights have additional non-commercial-only restrictions; review the current upstream licence before bundling any checkpoint. Do not redistribute weights from this app until the licence and packaging terms have been checked.
-
-## Test checklist
-
-- [ ] APK builds successfully in GitHub Actions.
-- [ ] App installs and requests camera permission.
-- [ ] Front camera preview appears.
-- [ ] FPS counter updates while camera is active.
-- [ ] Portrait and landscape layouts both work.
-- [ ] ONNX Runtime initialises successfully on the phone and displays its version/providers.
-- [ ] Model files are installed locally and inference runs.
-- [ ] End-to-end latency, memory, heat and stability are measured.
+- [ ] Install the latest successful debug APK and grant camera permission.
+- [ ] Confirm the front-camera preview is visible and not frozen.
+- [ ] Stand far enough back for the whole body to fit in frame.
+- [ ] Confirm the skeleton appears and follows the body.
+- [ ] Move arms and legs; check that low-confidence joints disappear instead of jumping.
+- [ ] Rotate between portrait and landscape and check overlay alignment.
+- [ ] Observe FPS, inference stability, heat and memory during a longer session.
