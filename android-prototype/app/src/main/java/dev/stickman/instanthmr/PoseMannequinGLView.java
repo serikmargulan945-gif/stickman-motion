@@ -194,7 +194,31 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         }
 
         private void drawPalm(int wrist, int index, int pinky, int thumb) {
-            if (!valid(wrist) || !valid(index) || !valid(pinky) || !valid(thumb)) return;
+            if (!valid(wrist)) return;
+            // Pose 33 hand points can disappear when fingers overlap or turn away
+            // from the camera. Keep a simple wooden palm attached to the wrist
+            // using the forearm direction rather than making the hand vanish.
+            if (!valid(index) || !valid(pinky) || !valid(thumb)) {
+                int elbow = wrist == 15 ? 13 : 14;
+                int w = wrist * 3;
+                if (valid(elbow)) {
+                    int e = elbow * 3;
+                    float dx = points[w] - points[e];
+                    float dy = points[w+1] - points[e+1];
+                    float dz = points[w+2] - points[e+2];
+                    float length = (float)Math.sqrt(dx*dx + dy*dy + dz*dz);
+                    if (Float.isFinite(length) && length > 0.015f) {
+                        float scale = 0.16f / length;
+                        drawOrientedVolumeBetween(points[w], points[w+1], points[w+2],
+                                points[w] + dx * scale, points[w+1] + dy * scale,
+                                points[w+2] + dz * scale, 0.052f, 0.085f, 0.043f);
+                        return;
+                    }
+                }
+                drawSphere(points[w], points[w+1], points[w+2],
+                        0.052f, 0.075f, 0.043f, 0.78f, 0.59f, 0.36f, 1f);
+                return;
+            }
             int w = wrist * 3, i = index * 3, p = pinky * 3, t = thumb * 3;
             float tipX = (points[i] + points[p] + points[t]) / 3f;
             float tipY = (points[i+1] + points[p+1] + points[t+1]) / 3f;
