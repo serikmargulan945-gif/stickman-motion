@@ -119,9 +119,11 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             PoseWorldMapper.centerAndScale(world, points, 1.8f);
 
             GLES20.glUseProgram(program);
+            // Head center is estimated from the ears, not the nose landmark.
+            // The nose is a facial point and placing the skull there makes the head look low.
+            drawHeadAndNeck();
+
             // Core body volumes.
-            if (valid(0)) drawSphere(points[0], points[1] + 0.10f, points[2],
-                    0.17f, 0.21f, 0.16f, 0.90f, 0.94f, 1.0f, 1f);
             if (valid(11) && valid(12) && valid(23) && valid(24)) {
                 float sx = (points[33] + points[36]) * 0.5f;
                 float sy = (points[34] + points[37]) * 0.5f;
@@ -153,6 +155,39 @@ public final class PoseMannequinGLView extends GLSurfaceView {
             }
         }
 
+        private void drawHeadAndNeck() {
+            boolean leftEar = valid(7);
+            boolean rightEar = valid(8);
+            boolean nose = valid(0);
+            boolean shoulders = valid(11) && valid(12);
+
+            float hx, hy, hz;
+            if (leftEar && rightEar) {
+                hx = (points[21] + points[24]) * 0.5f;
+                hy = (points[22] + points[25]) * 0.5f;
+                hz = (points[23] + points[26]) * 0.5f;
+            } else if (nose) {
+                hx = points[0];
+                hy = points[1] + 0.13f;
+                hz = points[2];
+            } else {
+                return;
+            }
+
+            // Slightly elongated skull volume; all coordinates remain pose-driven.
+            drawSphere(hx, hy, hz, 0.17f, 0.22f, 0.16f,
+                    0.90f, 0.94f, 1.0f, 1f);
+
+            if (shoulders) {
+                float sx = (points[33] + points[36]) * 0.5f;
+                float sy = (points[34] + points[37]) * 0.5f;
+                float sz = (points[35] + points[38]) * 0.5f;
+                float neckTopY = hy - 0.17f;
+                drawBoneBetween(sx, sy, sz, hx, neckTopY, hz,
+                        0.075f, 0.12f, 0.48f, 0.88f, 1f);
+            }
+        }
+
         private boolean valid(int index) {
             int o = index * 3;
             return visibility[index] >= 0.25f
@@ -171,19 +206,26 @@ public final class PoseMannequinGLView extends GLSurfaceView {
         private void drawBone(int a, int b, float radius, float red, float green,
                               float blue, float alpha) {
             int ao = a * 3, bo = b * 3;
-            float ax = points[ao], ay = points[ao+1], az = points[ao+2];
-            float dx = points[bo] - ax, dy = points[bo+1] - ay, dz = points[bo+2] - az;
+            drawBoneBetween(points[ao], points[ao+1], points[ao+2],
+                    points[bo], points[bo+1], points[bo+2],
+                    radius, red, green, blue, alpha);
+        }
+
+        private void drawBoneBetween(float ax, float ay, float az,
+                                     float bx, float by, float bz,
+                                     float radius, float red, float green,
+                                     float blue, float alpha) {
+            float dx = bx - ax, dy = by - ay, dz = bz - az;
             float length = (float)Math.sqrt(dx*dx + dy*dy + dz*dz);
-            if (length < 0.015f) return;
+            if (!Float.isFinite(length) || length < 0.015f) return;
             Matrix.setIdentityM(model, 0);
-            Matrix.translateM(model, 0, (ax+points[bo])*0.5f,
-                    (ay+points[bo+1])*0.5f, (az+points[bo+2])*0.5f);
-            float axisX = dz, axisY = 0f, axisZ = -dx;
+            Matrix.translateM(model, 0, (ax+bx)*0.5f, (ay+by)*0.5f, (az+bz)*0.5f);
+            float axisX = dz, axisZ = -dx;
             float axisLength = (float)Math.sqrt(axisX*axisX + axisZ*axisZ);
             if (axisLength > 0.0001f) {
                 float dot = Math.max(-1f, Math.min(1f, dy / length));
                 Matrix.rotateM(model, 0, (float)Math.toDegrees(Math.acos(dot)),
-                        axisX/axisLength, axisY, axisZ/axisLength);
+                        axisX/axisLength, 0f, axisZ/axisLength);
             } else if (dy < 0f) {
                 Matrix.rotateM(model, 0, 180f, 1f, 0f, 0f);
             }
