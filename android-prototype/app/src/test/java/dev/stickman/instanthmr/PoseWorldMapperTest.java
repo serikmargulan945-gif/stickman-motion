@@ -28,7 +28,7 @@ public class PoseWorldMapperTest {
         float[] output = new float[99];
         PoseWorldMapper.centerAndScale(world, output, 2f);
         assertEquals(0.4f, output[0], 0.00001f);
-        assertEquals(2.0f, output[1], 0.00001f);
+        assertEquals(-2.0f, output[1], 0.00001f);
     }
 
     @Test public void nonFiniteLandmarkDoesNotPoisonOtherPoints() {
