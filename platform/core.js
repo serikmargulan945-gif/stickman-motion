@@ -160,7 +160,7 @@ export function createMotionSDKFrame(landmarks, timestamp = 0, options = {}) {
       ? clampUnit((shoulderMid.y - head.y) * 2.5) : 0,
   };
   const torsoVisible = Boolean(shoulderMid && hipMid);
-  const handsUp = actions["reach.left"] > 0.5 && actions["reach.right"] > 0.5;
+  const handsUp = actions["reach.left"] >= 0.5 && actions["reach.right"] >= 0.5;
   const handsTogether = leftWrist && rightWrist && shoulderSpan
     ? Math.hypot(leftWrist.x - rightWrist.x, leftWrist.y - rightWrist.y) < shoulderSpan * 0.45
     : false;
