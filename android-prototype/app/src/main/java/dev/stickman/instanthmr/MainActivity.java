@@ -305,23 +305,26 @@ public final class MainActivity extends ComponentActivity {
                         analysisWidth = image.getWidth();
                         analysisHeight = image.getHeight();
                         analysisRotation = image.getImageInfo().getRotationDegrees();
-                        frameCount.incrementAndGet();
+                        long frameNumber = frameCount.incrementAndGet();
 
-                        // RGB24 is reused by the converter; this frame is diagnostic only.
-                        byte[] rgb = rgbConverter.convert(image, 2);
-                        rgbWidth = rgbConverter.getOutputWidth();
-                        rgbHeight = rgbConverter.getOutputHeight();
-                        int center = ((rgbHeight / 2) * rgbWidth + (rgbWidth / 2)) * 3;
-                        centerRed = rgb[center] & 0xff;
-                        centerGreen = rgb[center + 1] & 0xff;
-                        centerBlue = rgb[center + 2] & 0xff;
+                        // Pose inference already runs at 1/3 camera rate. Convert only those
+                        // selected frames instead of spending CPU on two frames that are dropped.
+                        if (frameNumber % 3L == 0L) {
+                            byte[] rgb = rgbConverter.convert(image, 2);
+                            rgbWidth = rgbConverter.getOutputWidth();
+                            rgbHeight = rgbConverter.getOutputHeight();
+                            int center = ((rgbHeight / 2) * rgbWidth + (rgbWidth / 2)) * 3;
+                            centerRed = rgb[center] & 0xff;
+                            centerGreen = rgb[center + 1] & 0xff;
+                            centerBlue = rgb[center + 2] & 0xff;
 
-                        conversionMs = (System.nanoTime() - conversionStarted) / 1_000_000.0;
-                        maxConversionMs = Math.max(maxConversionMs, conversionMs);
-                        totalConversionMs += conversionMs;
-                        convertedFrameCount.incrementAndGet();
-                        conversionStatus = "PASS • YUV_420_888 → upright RGB24";
-                        if ((frameCount.get() % 3) == 0) submitPose(rgb, rgbWidth, rgbHeight);
+                            conversionMs = (System.nanoTime() - conversionStarted) / 1_000_000.0;
+                            maxConversionMs = Math.max(maxConversionMs, conversionMs);
+                            totalConversionMs += conversionMs;
+                            convertedFrameCount.incrementAndGet();
+                            conversionStatus = "PASS • sampled YUV_420_888 → upright RGB24";
+                            submitPose(rgb, rgbWidth, rgbHeight);
+                        }
                     } catch (Throwable error) {
                         conversionErrorCount.incrementAndGet();
                         conversionStatus = "ERROR • " + error.getClass().getSimpleName()
@@ -528,6 +531,7 @@ public final class MainActivity extends ComponentActivity {
                 + "ONNX test: " + inferenceStatus + "\n"
                 + "Pose Landmarker Lite: " + poseStatus + "\n"
                 + "Pose inference: " + analyzedPoseFrames + " frames • " + String.format(Locale.US, "%.1f FPS • %.1f ms last / %.1f ms max", poseFps, lastPoseInferenceMs, maxPoseInferenceMs) + "\n"
+                + "Pose sampling: every 3rd camera frame\n"
                 + "Pose frames skipped while busy: " + droppedPoseFrames + "\n"
                 + "Landmarks: " + poseLandmarkCount + "\n"
                 + "Tracked person: " + trackedPerson + "\n"
