@@ -47,7 +47,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.Arrays;
 
 public final class MainActivity extends ComponentActivity {
     private static final int CAMERA_PERMISSION_REQUEST = 41;
@@ -57,6 +56,9 @@ public final class MainActivity extends ComponentActivity {
     private final AtomicBoolean poseBusy = new AtomicBoolean(false);
     private final PoseLandmarkSmoother poseSmoother = new PoseLandmarkSmoother();
     private volatile boolean destroyed = false;
+    // Pose input is copied into this reusable buffer while poseBusy is held.
+    // The analyzer cannot overwrite it until the inference task releases the flag.
+    private byte[] poseRgbFrame;
     // These buffers are touched only by poseExecutor.
     private int[] posePixels;
     private Bitmap poseBitmap;
@@ -361,7 +363,14 @@ public final class MainActivity extends ComponentActivity {
             droppedPoseFrames++;
             return;
         }
-        byte[] frame = Arrays.copyOf(rgb, rgb.length);
+        // Reuse one owned input buffer instead of allocating a new byte[] for every
+        // inference. poseBusy guarantees the previous inference has finished before
+        // the analyzer copies the next frame into this buffer.
+        if (poseRgbFrame == null || poseRgbFrame.length != rgb.length) {
+            poseRgbFrame = new byte[rgb.length];
+        }
+        System.arraycopy(rgb, 0, poseRgbFrame, 0, rgb.length);
+        final byte[] frame = poseRgbFrame;
         try {
             poseExecutor.execute(() -> {
                 try {
