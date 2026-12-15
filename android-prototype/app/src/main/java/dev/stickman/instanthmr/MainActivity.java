@@ -31,13 +31,6 @@ import androidx.camera.view.PreviewView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
-import ai.onnxruntime.OnnxTensor;
-import ai.onnxruntime.OrtEnvironment;
-import ai.onnxruntime.OrtSession;
-
-import android.util.Base64;
-import java.nio.FloatBuffer;
-import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -51,7 +44,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class MainActivity extends ComponentActivity {
     private static final int CAMERA_PERMISSION_REQUEST = 41;
     private final ExecutorService cameraExecutor = Executors.newSingleThreadExecutor();
-    private final ExecutorService diagnosticsExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService poseExecutor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean poseBusy = new AtomicBoolean(false);
     private final PoseLandmarkSmoother poseSmoother = new PoseLandmarkSmoother();
@@ -98,9 +90,6 @@ public final class MainActivity extends ComponentActivity {
     private volatile double maxFps = 0;
     private volatile String cameraStatus = "waiting for permission";
     private volatile String cameraError = "none";
-    private volatile String onnxStatus = "checking…";
-    private volatile String inferenceStatus = "waiting";
-    private volatile long inferenceMs = -1;
     private volatile int rgbWidth = 0;
     private volatile int rgbHeight = 0;
     private volatile int centerRed = 0;
@@ -196,7 +185,6 @@ public final class MainActivity extends ComponentActivity {
 
         setContentView(root);
         renderStatus();
-        checkOnnxRuntime();
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
@@ -233,57 +221,6 @@ public final class MainActivity extends ComponentActivity {
         previewView.setLayoutParams(cameraPreviewParams);
         poseOverlayView.setLayoutParams(cameraOverlayParams);
         renderStatus();
-    }
-
-    private void checkOnnxRuntime() {
-        diagnosticsExecutor.execute(() -> {
-            try {
-                OrtEnvironment environment = OrtEnvironment.getEnvironment();
-                String version = environment.getVersion();
-                String providers = OrtEnvironment.getAvailableProviders().toString();
-                onnxStatus = "READY • " + version + " • providers=" + providers;
-                runIdentitySmokeTest(environment);
-            } catch (Throwable error) {
-                onnxStatus = "ERROR • " + error.getClass().getSimpleName()
-                        + ": " + String.valueOf(error.getMessage());
-                inferenceStatus = "NOT RUN";
-            }
-            mainHandler.post(this::renderStatus);
-        });
-    }
-
-    // Runtime smoke test only. This is not the InstantHMR model.
-    private void runIdentitySmokeTest(OrtEnvironment environment) throws Exception {
-        final String modelBase64 =
-                "CAgSDlN0aWNrbWFuTW90aW9uOlwKHwoBeBIBeRoNaWRlbnRpdHlfdGVzdCIISWRlbnRpdHkS" +
-                "F3N0aWNrbWFuX2lkZW50aXR5X2dyYXBoWg8KAXgSCgoICAESBAoCCAFiDwoBeRIKCggIARIE" +
-                "CgIIAUIECgAQDQ==";
-        byte[] modelBytes = Base64.decode(modelBase64, Base64.DEFAULT);
-        long started = System.nanoTime();
-        try (OrtSession.SessionOptions options = new OrtSession.SessionOptions();
-             OrtSession session = environment.createSession(modelBytes, options);
-             OnnxTensor input = OnnxTensor.createTensor(environment,
-                     FloatBuffer.wrap(new float[]{0.25f}), new long[]{1})) {
-            Map<String, OnnxTensor> inputs = new HashMap<>();
-            inputs.put("x", input);
-            try (OrtSession.Result result = session.run(inputs)) {
-                if (result.size() != 1) {
-                    throw new IllegalStateException("Expected one output, got " + result.size());
-                }
-                Object value = result.get(0).getValue();
-                if (!(value instanceof float[]) || ((float[]) value).length != 1) {
-                    throw new IllegalStateException("Unexpected output type or shape: "
-                            + value.getClass().getSimpleName());
-                }
-                float actual = ((float[]) value)[0];
-                if (Math.abs(actual - 0.25f) > 0.0001f) {
-                    throw new IllegalStateException("Wrong output value: " + actual);
-                }
-                inferenceMs = (System.nanoTime() - started) / 1_000_000;
-                inferenceStatus = String.format(Locale.US,
-                        "PASS • output=%.2f • %.2f ms", actual, (double) inferenceMs);
-            }
-        }
     }
 
     private void startCamera() {
@@ -536,8 +473,7 @@ public final class MainActivity extends ComponentActivity {
                 + String.format(Locale.US, "FPS current/min/max: %.1f / %s / %.1f\n",
                         currentFps, min, maxFps)
                 + "Camera test duration: " + elapsed + " sec\n"
-                + "ONNX Runtime: " + onnxStatus + "\n"
-                + "ONNX test: " + inferenceStatus + "\n"
+                + "InstantHMR / ONNX: TEMPORARILY DISABLED • reserved for future integration\n"
                 + "Pose Landmarker Lite: " + poseStatus + "\n"
                 + "Pose inference: " + analyzedPoseFrames + " frames • " + String.format(Locale.US, "%.1f FPS • %.1f ms last / %.1f ms max", poseFps, lastPoseInferenceMs, maxPoseInferenceMs) + "\n"
                 + "Pose sampling: every 3rd camera frame\n"
@@ -592,7 +528,6 @@ public final class MainActivity extends ComponentActivity {
         super.onDestroy();
         mainHandler.removeCallbacksAndMessages(null);
         cameraExecutor.shutdownNow();
-        diagnosticsExecutor.shutdownNow();
         // Close MediaPipe on the same dedicated thread that owns its inference calls.
         try {
             poseExecutor.execute(() -> {
