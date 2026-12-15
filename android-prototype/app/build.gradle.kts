@@ -83,8 +83,7 @@ dependencies {
     // MediaPipe provides a complete on-device 33-landmark pose baseline.
     implementation("com.google.mediapipe:tasks-vision:1.2.3")
 
-    // Keep ONNX Runtime for the separately gated InstantHMR path.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    // InstantHMR / ONNX Runtime is intentionally deferred until its model pipeline is ready.
 
     testImplementation("junit:junit:4.13.2")
 }
