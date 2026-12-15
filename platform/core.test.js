@@ -62,8 +62,8 @@ test("seated profile works without legs and exposes stable upper-body points", (
   landmarks[12] = { x: 0.60, y: 0.32, visibility: 0.95 };
   landmarks[13] = { x: 0.35, y: 0.42, visibility: 0.9 };
   landmarks[14] = { x: 0.67, y: 0.42, visibility: 0.9 };
-  landmarks[15] = { x: 0.35, y: 0.18, visibility: 0.95 };
-  landmarks[16] = { x: 0.67, y: 0.18, visibility: 0.95 };
+  landmarks[15] = { x: 0.35, y: 0.10, visibility: 0.95 };
+  landmarks[16] = { x: 0.67, y: 0.10, visibility: 0.95 };
   landmarks[23] = { x: 0.45, y: 0.68, visibility: 0.95 };
   landmarks[24] = { x: 0.57, y: 0.68, visibility: 0.95 };
   const frame = createMotionSDKFrame(landmarks, 1000, { profile: "seated" });
