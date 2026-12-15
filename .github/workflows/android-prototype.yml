@@ -8,6 +8,8 @@ on:
     paths:
       - "android-prototype/**"
       - "index.html"
+      - "platform/**"
+      - "docs/PLATFORM_ARCHITECTURE.md"
       - ".github/workflows/android-prototype.yml"
 
 concurrency:
@@ -38,6 +40,9 @@ jobs:
           PY
           node --check --input-type=module < /tmp/stickman-motion-module.js
 
+
+      - name: Run platform core tests
+        run: node --test platform/core.test.js
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
