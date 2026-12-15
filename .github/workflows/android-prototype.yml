@@ -42,7 +42,7 @@ jobs:
 
 
       - name: Run platform core tests
-        run: node --test platform/core.test.js
+        run: node --test platform/*.test.js
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
