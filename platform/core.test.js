@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRegistry, InputRouter, createMotionInputFrame, validateGameManifest } from "./core.js";
+import { GameRegistry, InputRouter, MotionSDK, createMotionInputFrame, createMotionSDKFrame, validateGameManifest } from "./core.js";
 
 const manifest = { id: "sample.catch", title: "Catch Test", version: "1.0.0", creator: "Stickman Motion", supportedInputs: ["motion", "touch"] };
 
@@ -53,4 +53,52 @@ test("input router clamps values and lets the highest-priority source win", () =
   assert.equal(result.actions["move.x"], 1);
   assert.equal(result.actions["reach.left"], -1);
   assert.equal(result.timestamp, 7);
+});
+
+test("seated profile works without legs and exposes stable upper-body points", () => {
+  const landmarks = [];
+  landmarks[0] = { x: 0.51, y: 0.12, visibility: 0.95 };
+  landmarks[11] = { x: 0.42, y: 0.32, visibility: 0.95 };
+  landmarks[12] = { x: 0.60, y: 0.32, visibility: 0.95 };
+  landmarks[13] = { x: 0.35, y: 0.42, visibility: 0.9 };
+  landmarks[14] = { x: 0.67, y: 0.42, visibility: 0.9 };
+  landmarks[15] = { x: 0.35, y: 0.18, visibility: 0.95 };
+  landmarks[16] = { x: 0.67, y: 0.18, visibility: 0.95 };
+  landmarks[23] = { x: 0.45, y: 0.68, visibility: 0.95 };
+  landmarks[24] = { x: 0.57, y: 0.68, visibility: 0.95 };
+  const frame = createMotionSDKFrame(landmarks, 1000, { profile: "seated" });
+  assert.equal(frame.profile, "seated");
+  assert.ok(frame.positions.head);
+  assert.ok(frame.positions.leftWrist);
+  assert.equal("leftAnkle" in frame.positions, false);
+  assert.equal(frame.gestures["torso.visible"], true);
+  assert.equal(frame.gestures["hands.up"], true);
+});
+
+test("MotionSDK provides position, action, gesture and confidence helpers", () => {
+  const landmarks = [];
+  landmarks[0] = { x: 0.5, y: 0.1, visibility: 0.9 };
+  landmarks[11] = { x: 0.4, y: 0.3, visibility: 0.9 };
+  landmarks[12] = { x: 0.6, y: 0.3, visibility: 0.9 };
+  landmarks[15] = { x: 0.4, y: 0.1, visibility: 0.9 };
+  landmarks[16] = { x: 0.6, y: 0.1, visibility: 0.9 };
+  landmarks[23] = { x: 0.45, y: 0.65, visibility: 0.9 };
+  landmarks[24] = { x: 0.55, y: 0.65, visibility: 0.9 };
+  const sdk = new MotionSDK({ staleAfterMs: 250 });
+  sdk.update(createMotionSDKFrame(landmarks, 1000, { profile: "seated" }));
+  assert.ok(sdk.getPosition("head", 1100));
+  assert.equal(sdk.getConfidence("head", 1100), 0.9);
+  assert.ok(sdk.getAction("reach.left", 1100) > 0);
+  assert.equal(sdk.getGesture("hands.up", 1100), true);
+  assert.equal(sdk.getPosition("head", 1300), null);
+  assert.equal(sdk.getAction("reach.left", 1300), 0);
+  assert.equal(sdk.getFrame(1300).stale, true);
+});
+
+test("MotionSDK rejects invalid frames and preserves standing as the default profile", () => {
+  const sdk = new MotionSDK();
+  assert.throws(() => sdk.update(null));
+  const frame = createMotionSDKFrame([], 42);
+  assert.equal(frame.profile, "standing");
+  assert.equal(frame.actions["reach.left"], 0);
 });
