@@ -37,7 +37,7 @@ test("visible wrists and body lean map to normalized actions", () => {
   landmarks[11] = { x: 0.4, y: 0.4, visibility: 1 };
   landmarks[12] = { x: 0.6, y: 0.4, visibility: 1 };
   landmarks[15] = { x: 0.4, y: 0.1, visibility: 1 };
-  landmarks[16] = { x: 0.6, y: 0.5, visibility: 1 };
+  landmarks[16] = { x: 0.6, y: 0.4, visibility: 1 };
   const frame = createMotionInputFrame(landmarks, 456);
   assert.ok(frame.actions["reach.left"] > 0);
   assert.equal(frame.actions["reach.right"], 0);
