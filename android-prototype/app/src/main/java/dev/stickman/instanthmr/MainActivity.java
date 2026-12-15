@@ -82,6 +82,8 @@ public final class MainActivity extends ComponentActivity {
     private PreviewView previewView;
     private PoseOverlayView poseOverlayView;
     private PoseMannequinGLView mannequinView;
+    private FrameLayout.LayoutParams cameraPreviewParams;
+    private FrameLayout.LayoutParams cameraOverlayParams;
     private TextView statusView;
     private long lastFpsTime = 0;
     private long lastFrameCount = 0;
@@ -130,19 +132,19 @@ public final class MainActivity extends ComponentActivity {
         int cameraHeight = (int) ((landscape ? 148 : 198)
                 * getResources().getDisplayMetrics().density);
         int cameraMargin = (int) (10 * getResources().getDisplayMetrics().density);
-        FrameLayout.LayoutParams cameraParams = new FrameLayout.LayoutParams(
+        cameraPreviewParams = new FrameLayout.LayoutParams(
                 cameraWidth, cameraHeight, Gravity.END | Gravity.TOP);
-        cameraParams.setMargins(cameraMargin, cameraMargin, cameraMargin, cameraMargin);
+        cameraPreviewParams.setMargins(cameraMargin, cameraMargin, cameraMargin, cameraMargin);
 
         previewView = new PreviewView(this);
         previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
         previewView.setScaleType(PreviewView.ScaleType.FIT_CENTER);
         previewView.setBackgroundColor(Color.BLACK);
-        previewContainer.addView(previewView, cameraParams);
+        previewContainer.addView(previewView, cameraPreviewParams);
 
         poseOverlayView = new PoseOverlayView(this);
         poseOverlayView.setMirrorX(true);
-        FrameLayout.LayoutParams cameraOverlayParams = new FrameLayout.LayoutParams(
+        cameraOverlayParams = new FrameLayout.LayoutParams(
                 cameraWidth, cameraHeight, Gravity.END | Gravity.TOP);
         cameraOverlayParams.setMargins(cameraMargin, cameraMargin, cameraMargin, cameraMargin);
         previewContainer.addView(poseOverlayView, cameraOverlayParams);
@@ -202,6 +204,33 @@ public final class MainActivity extends ComponentActivity {
                     new String[]{Manifest.permission.CAMERA},
                     CAMERA_PERMISSION_REQUEST);
         }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (previewView == null || poseOverlayView == null
+                || cameraPreviewParams == null || cameraOverlayParams == null) {
+            return;
+        }
+
+        // MainActivity handles orientation changes without recreation (see manifest),
+        // so explicitly resize both layers of the camera PiP to keep them aligned.
+        boolean landscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE;
+        float density = getResources().getDisplayMetrics().density;
+        int width = Math.round((landscape ? 198f : 148f) * density);
+        int height = Math.round((landscape ? 148f : 198f) * density);
+        int margin = Math.round(10f * density);
+
+        cameraPreviewParams.width = width;
+        cameraPreviewParams.height = height;
+        cameraPreviewParams.setMargins(margin, margin, margin, margin);
+        cameraOverlayParams.width = width;
+        cameraOverlayParams.height = height;
+        cameraOverlayParams.setMargins(margin, margin, margin, margin);
+        previewView.setLayoutParams(cameraPreviewParams);
+        poseOverlayView.setLayoutParams(cameraOverlayParams);
+        renderStatus();
     }
 
     private void checkOnnxRuntime() {
