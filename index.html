@@ -121,6 +121,7 @@ body.game-active #motionDiagnostics{display:block}
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { GameRegistry, InputRouter, createMotionInputFrame } from './platform/core.js';
+// Shared input contract is exercised by the platform-core CI tests.
 import {PoseLandmarker,HandLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const platformGames=new GameRegistry();
 platformGames.register({id:'motion.playground',title:'Motion Playground',version:'0.1.0',creator:'Stickman Motion',supportedInputs:['motion','touch','keyboard','controller']});
