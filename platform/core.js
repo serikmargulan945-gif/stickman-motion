@@ -106,3 +106,102 @@ export class InputRouter {
     return Object.freeze({ timestamp, actions: Object.freeze(actions) });
   }
 }
+
+/** Stable point names exposed to games and creator tools.
+ * These are normalized image-space estimates, not physical measurements.
+ */
+const MOTION_POINT_INDEX = Object.freeze({
+  head: 0,
+  leftShoulder: 11, rightShoulder: 12,
+  leftElbow: 13, rightElbow: 14,
+  leftWrist: 15, rightWrist: 16,
+  leftHip: 23, rightHip: 24,
+  leftKnee: 25, rightKnee: 26,
+  leftAnkle: 27, rightAnkle: 28,
+});
+
+/** Build a model-neutral observation for the shared Motion SDK.
+ * The seated profile deliberately does not require legs or a T-pose.
+ */
+export function createMotionSDKFrame(landmarks, timestamp = 0, options = {}) {
+  const profile = options.profile === "seated" ? "seated" : "standing";
+  const minConfidence = Number.isFinite(options.minConfidence) ? options.minConfidence : 0.55;
+  const indices = profile === "seated"
+    ? ["head", "leftShoulder", "rightShoulder", "leftElbow", "rightElbow", "leftWrist", "rightWrist", "leftHip", "rightHip"]
+    : Object.keys(MOTION_POINT_INDEX);
+  const positions = Object.create(null);
+  const confidence = Object.create(null);
+  for (const name of indices) {
+    const point = landmarks?.[MOTION_POINT_INDEX[name]];
+    const score = point?.visibility ?? point?.presence ?? 0;
+    confidence[name] = Number.isFinite(score) ? Math.max(0, Math.min(1, score)) : 0;
+    positions[name] = point && confidence[name] >= minConfidence &&
+      Number.isFinite(point.x) && Number.isFinite(point.y)
+      ? Object.freeze({ x: point.x, y: point.y, z: Number.isFinite(point.z) ? point.z : 0 })
+      : null;
+  }
+  const leftShoulder = positions.leftShoulder, rightShoulder = positions.rightShoulder;
+  const leftHip = positions.leftHip, rightHip = positions.rightHip;
+  const leftWrist = positions.leftWrist, rightWrist = positions.rightWrist;
+  const head = positions.head;
+  const shoulderMid = leftShoulder && rightShoulder
+    ? { x: (leftShoulder.x + rightShoulder.x) / 2, y: (leftShoulder.y + rightShoulder.y) / 2 } : null;
+  const hipMid = leftHip && rightHip
+    ? { x: (leftHip.x + rightHip.x) / 2, y: (leftHip.y + rightHip.y) / 2 } : null;
+  const shoulderSpan = leftShoulder && rightShoulder
+    ? Math.max(0.04, Math.abs(leftShoulder.x - rightShoulder.x)) : 0;
+  const reach = (wrist, shoulder) => wrist && shoulder ? clampUnit((shoulder.y - wrist.y) * 2.5) : 0;
+  const actions = {
+    "reach.left": reach(leftWrist, leftShoulder),
+    "reach.right": reach(rightWrist, rightShoulder),
+    "lean.x": head && hipMid && shoulderSpan
+      ? clampUnit(((head.x - hipMid.x) / shoulderSpan) * 0.7) : 0,
+    "head.pitch": head && shoulderMid
+      ? clampUnit((shoulderMid.y - head.y) * 2.5) : 0,
+  };
+  const torsoVisible = Boolean(shoulderMid && hipMid);
+  const handsUp = actions["reach.left"] > 0.5 && actions["reach.right"] > 0.5;
+  const handsTogether = leftWrist && rightWrist && shoulderSpan
+    ? Math.hypot(leftWrist.x - rightWrist.x, leftWrist.y - rightWrist.y) < shoulderSpan * 0.45
+    : false;
+  return Object.freeze({
+    source: "motion", profile,
+    timestamp: Number.isFinite(timestamp) ? timestamp : 0,
+    positions: Object.freeze(positions),
+    confidence: Object.freeze(confidence),
+    actions: Object.freeze(actions),
+    gestures: Object.freeze({ "hands.up": handsUp, "hands.together": Boolean(handsTogether), "torso.visible": torsoVisible }),
+  });
+}
+
+/** Small stable façade for games. Stale camera frames are never replayed as live input. */
+export class MotionSDK {
+  constructor({ staleAfterMs = 300 } = {}) {
+    this.staleAfterMs = Number.isFinite(staleAfterMs) ? Math.max(0, staleAfterMs) : 300;
+    this.frame = null;
+  }
+  update(frame) {
+    if (!frame || frame.source !== "motion" || !Number.isFinite(frame.timestamp)) {
+      throw new TypeError("MotionSDK.update requires a valid motion frame.");
+    }
+    this.frame = frame;
+    return frame;
+  }
+  getFrame(now = this.frame?.timestamp ?? 0) {
+    if (!this.frame) return null;
+    if (!Number.isFinite(now) || now - this.frame.timestamp > this.staleAfterMs || now < this.frame.timestamp) {
+      return Object.freeze({
+        source: "motion", profile: this.frame.profile, timestamp: this.frame.timestamp,
+        positions: Object.freeze({}), confidence: Object.freeze({}),
+        actions: Object.freeze(Object.fromEntries(Object.keys(this.frame.actions).map((name) => [name, 0]))),
+        gestures: Object.freeze(Object.fromEntries(Object.keys(this.frame.gestures).map((name) => [name, false]))),
+        stale: true,
+      });
+    }
+    return this.frame;
+  }
+  getPosition(name, now) { return this.getFrame(now)?.positions?.[name] ?? null; }
+  getAction(name, now) { return this.getFrame(now)?.actions?.[name] ?? 0; }
+  getGesture(name, now) { return this.getFrame(now)?.gestures?.[name] ?? false; }
+  getConfidence(name, now) { return this.getFrame(now)?.confidence?.[name] ?? 0; }
+}
