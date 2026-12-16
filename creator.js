@@ -72,12 +72,54 @@ function renderCatalog(query = "", category = activeCategory) {
         <h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p>
         <small>Управление: ${item.supportedInputs.map(escapeHtml).join(" · ")}</small>
         <small class="template-requirement">${item.supportedInputs.includes("motion") ? "Камера запрашивается при запуске" : "Камера не требуется"}</small>
-        <div class="template-actions"><button class="primary" data-play-template="${escapeHtml(item.id)}">▶ Играть</button><button class="outline" data-create-template="${escapeHtml(item.id)}">Создать на основе</button></div>
+        <div class="template-actions"><button class="outline" data-details-template="" + escapeHtml(item.id) + "">Подробнее</button><button class="primary" data-play-template="${escapeHtml(item.id)}">▶ Играть</button><button class="outline" data-create-template="${escapeHtml(item.id)}">Создать на основе</button></div>
       </div>
     </article>`;
   }).join("") : '<p class="empty">Игры по этому запросу не найдены.</p>');
   document.querySelectorAll("[data-category]").forEach((button) => button.classList.toggle("active", button.dataset.category === activeCategory));
 }
+
+function showTemplateDetails(templateId) {
+  const item = gameCatalog.get(templateId);
+  if (!item) return;
+  const categoryName = item.category === "motion" ? "Управление движением" : item.category === "adventure" ? "Приключения" : "Аркада";
+  const inputNames = { motion: "Камера и движения", touch: "Сенсорный экран", keyboard: "Клавиатура", controller: "Геймпад" };
+  const requirements = item.supportedInputs.includes("motion")
+    ? "Для режима движения браузер запросит доступ к камере только после нажатия «Играть». Можно использовать и сенсорное управление."
+    : "Для этой демо-игры камера не нужна. Управление зависит от выбранного шаблона.";
+  let dialog = document.querySelector("#gameDetailsDialog");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "gameDetailsDialog";
+    dialog.className = "game-details-dialog";
+    document.body.appendChild(dialog);
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog || event.target.closest("[data-details-close]")) dialog.close();
+      const play = event.target.closest("[data-details-play]");
+      const create = event.target.closest("[data-details-create]");
+      if (play || create) {
+        const id = dialog.dataset.templateId;
+        dialog.close();
+        createFromTemplate(id, Boolean(play));
+      }
+    });
+  }
+  dialog.dataset.templateId = item.id;
+  dialog.innerHTML = `
+    <div class="details-art ${escapeHtml(item.category)}"><span>${item.category === "motion" ? "✦" : item.category === "adventure" ? "◆" : "↗"}</span><button type="button" class="details-close" data-details-close aria-label="Закрыть">×</button></div>
+    <div class="details-content">
+      <div class="chips"><span>${escapeHtml(categoryName)}</span><span>Демо-шаблон</span></div>
+      <h2>${escapeHtml(item.title)}</h2>
+      <p>${escapeHtml(item.description)}</p>
+      <div class="details-facts"><div><small>СЛОЖНОСТЬ</small><b>Для новичков</b></div><div><small>ПОДДЕРЖКА</small><b>${item.motionProfile === "seated" ? "Сидя" : item.motionProfile === "standing" ? "Стоя" : "Обычное управление"}</b></div></div>
+      <div class="details-inputs"><small>СПОСОБЫ УПРАВЛЕНИЯ</small><p>${item.supportedInputs.map((input) => escapeHtml(inputNames[input] || input)).join(" · ")}</p></div>
+      <p class="details-requirement">${escapeHtml(requirements)}</p>
+      <div class="details-actions"><button type="button" class="primary" data-details-play>▶ Играть в демо</button><button type="button" class="outline" data-details-create>Создать на основе</button></div>
+    </div>`;
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
+}
+
 function createFromTemplate(templateId, launch = false) {
   selectedTemplate = gameCatalog.get(templateId);
   if (!selectedTemplate) return;
@@ -297,6 +339,8 @@ function restoreProject() {
 catalogRoot.addEventListener("click", (event) => {
   const resume = event.target.closest("[data-continue-project]");
   if (resume && restoreProject()) { showView("editor"); renderEditor(); notify("Последний проект восстановлен."); return; }
+  const detailsButton = event.target.closest("[data-details-template]");
+  if (detailsButton) { showTemplateDetails(detailsButton.dataset.detailsTemplate); return; }
   const playButton = event.target.closest("[data-play-template]");
   if (playButton) { createFromTemplate(playButton.dataset.playTemplate, true); return; }
   const button = event.target.closest("[data-create-template]");
