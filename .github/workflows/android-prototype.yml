@@ -8,6 +8,9 @@ on:
     paths:
       - "android-prototype/**"
       - "index.html"
+      - "creator.html"
+      - "creator.js"
+      - "creator.css"
       - "platform/**"
       - "docs/PLATFORM_ARCHITECTURE.md"
       - ".github/workflows/android-prototype.yml"
@@ -39,6 +42,7 @@ jobs:
           Path("/tmp/stickman-motion-module.js").write_text(html[start:end], encoding="utf-8")
           PY
           node --check --input-type=module < /tmp/stickman-motion-module.js
+          node --check creator.js
 
 
       - name: Run platform core tests
