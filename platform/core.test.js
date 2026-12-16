@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRegistry, InputRouter, MotionSDK, createMotionInputFrame, createMotionSDKFrame, validateGameManifest } from "./core.js";
+import { GameRegistry, InputRouter, MotionSDK, createMotionInputFrame, createMotionSDKFrame, SeatedMotionController, validateGameManifest } from "./core.js";
 
 const manifest = { id: "sample.catch", title: "Catch Test", version: "1.0.0", creator: "Stickman Motion", supportedInputs: ["motion", "touch"] };
 
@@ -101,4 +101,35 @@ test("MotionSDK rejects invalid frames and preserves standing as the default pro
   const frame = createMotionSDKFrame([], 42);
   assert.equal(frame.profile, "standing");
   assert.equal(frame.actions["reach.left"], 0);
+});
+
+
+test("seated movement uses shoulder motion without requiring hips or legs", () => {
+  const controller = new SeatedMotionController({ deadZone: 0.05 });
+  const frame = (x, z) => ({
+    source: "motion",
+    positions: {
+      leftShoulder: { x: x - 0.1, z },
+      rightShoulder: { x: x + 0.1, z },
+    },
+  });
+  assert.deepEqual(controller.update(frame(0.5, 0.1)), { x: 0, z: 0, ready: true });
+  const moved = controller.update(frame(0.62, 0.2));
+  assert.ok(moved.x > 0);
+  assert.ok(moved.z > 0);
+  assert.equal(moved.ready, true);
+});
+
+test("seated movement resets its baseline when shoulders are lost", () => {
+  const controller = new SeatedMotionController();
+  const frame = (x) => ({
+    source: "motion",
+    positions: {
+      leftShoulder: { x: x - 0.1, z: 0 },
+      rightShoulder: { x: x + 0.1, z: 0 },
+    },
+  });
+  controller.update(frame(0.5));
+  assert.equal(controller.update({ source: "motion", positions: {} }).ready, false);
+  assert.deepEqual(controller.update(frame(0.8)), { x: 0, z: 0, ready: true });
 });
