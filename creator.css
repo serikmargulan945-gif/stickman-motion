@@ -2,3 +2,37 @@
 .continue-project{grid-column:1/-1;justify-self:start;margin-bottom:4px;background:#17375d;border-color:#78baff66;color:#dceeff;padding:10px 14px;cursor:pointer}@media(max-width:760px){.continue-project{width:100%;justify-self:stretch}}
 
 .editor-actions{display:flex;gap:8px;flex-wrap:wrap}.preview-mode{background:radial-gradient(ellipse at 50% 40%,#234c78,#0a1729 75%);touch-action:manipulation}.preview-hud{position:absolute;z-index:4;top:9px;left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#dcecff;font-size:10px}.preview-hud button{border:1px solid #ffffff40;background:#10243d;color:white;border-radius:8px;padding:7px 10px;font-size:10px}.preview-object{position:absolute;z-index:2;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px;border:1px solid #a8d9ff;border-radius:13px;background:linear-gradient(145deg,#3286ed,#19477c);color:white;box-shadow:0 8px 22px #0008;cursor:pointer;min-width:48px;min-height:48px}.preview-object span{font-size:25px}.preview-object small{font-size:9px;white-space:nowrap}.preview-object.collected{opacity:.45;transform:translate(-50%,-50%) scale(.86)}.preview-platform{background:linear-gradient(180deg,#45c4a8,#17665e);border-radius:7px;min-width:76px}.preview-spawn{background:linear-gradient(145deg,#9c72ed,#49327b);border-radius:50%}.preview-text{background:linear-gradient(145deg,#e0a24f,#85501c)}.preview-empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#d5e6ff;font-size:12px;text-align:center;width:85%}@media(max-width:760px){.editor-actions{width:100%}.editor-actions button{flex:1;font-size:10px;padding:10px 8px}}
+
+/* MOVA visual identity */
+:root{--bg:#071218;--panel:#0d2027;--panel2:#12313a;--line:#b8f3e51c;--text:#effcf8;--muted:#91aaa7;--blue:#17c6a3;--cyan:#7bf0d2}
+body{background:radial-gradient(ellipse at 80% -12%,#14564d 0,transparent 38%),radial-gradient(ellipse at 5% 28%,#122e3a 0,transparent 34%),var(--bg)}
+.topbar{background:#071218e8;border-bottom-color:#a7e9db20}
+.brand{gap:12px;font-size:15px;letter-spacing:.16em}
+.brand small{font-size:8px;letter-spacing:.2em;color:#8ba9a3}
+.brand-mark{width:39px;height:39px;border-radius:13px;background:linear-gradient(145deg,#55f0c6,#087d72);color:#06221e;font-size:23px;font-weight:950;box-shadow:0 6px 22px #13c9a344}
+.quiet,.tabs button{background:#10262c;border-color:#a4e5d522}
+.quiet:hover,.tabs button:hover{border-color:#55e8c6;color:#fff}
+.hero{max-width:820px;padding-top:64px;padding-bottom:42px}
+.hero .eyebrow{color:#69e8c7}
+h1{font-size:clamp(40px,8vw,76px);letter-spacing:-.055em}
+h1 span{background:linear-gradient(90deg,#75f0cf,#b7f5df 60%,#75bce9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:15px;max-width:620px}
+.hero-pills span,.chips span{background:#102b30;border-color:#54d9bd32;color:#c5f8e9}
+.tabs button.active{background:linear-gradient(135deg,#19b995,#087d75);border-color:#61edce;color:#06221e}
+.search{background:#0b1d23;border-color:#b8f3e51f}
+.catalog-grid{gap:18px}
+.template-card{grid-template-columns: minmax(118px,34%) 1fr;min-height:224px;border-radius:19px;background:linear-gradient(145deg,#10282d,#0b1b22);border-color:#b8f3e51d;box-shadow:0 14px 35px #0002;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.template-card:hover{transform:translateY(-3px);border-color:#56e4c4aa;box-shadow:0 18px 42px #0004}
+.template-art{background:radial-gradient(circle at 50% 35%,#28bfa2,#155b59 65%,#0c252b);font-size:52px;color:#e4fff6}
+.template-art.adventure{background:radial-gradient(circle at 50% 35%,#8d79e6,#403b83 68%,#191c39)}
+.template-art.arcade{background:radial-gradient(circle at 50% 35%,#e4a65c,#79512b 68%,#2c2118)}
+.template-info{padding:19px}
+.template-info h3{font-size:19px;letter-spacing:-.02em}
+.template-info p{font-size:12px;line-height:1.55}
+.primary{background:linear-gradient(135deg,#4ce2bd,#12a98f);color:#05241e;box-shadow:0 6px 18px #16bb9840}
+.primary:hover{filter:brightness(1.08)}
+.outline,.tool-buttons button{background:#132e35;border-color:#5ed9bd35}
+.workspace-card,.tool-card,.empty-state{background:#0d2027;border-color:#b8f3e51d}
+.scene-stage{border-color:#54d9bd36;background:linear-gradient(180deg,#123c43,#0b1c27 72%)}
+footer{border-color:#b8f3e51a}
+@media(max-width:760px){.hero{padding-top:42px}.template-card{grid-template-columns:86px 1fr;min-height:0}.template-info{padding:14px}}
