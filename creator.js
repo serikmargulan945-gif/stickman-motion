@@ -72,7 +72,7 @@ function renderCatalog(query = "", category = activeCategory) {
         <h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p>
         <small>Управление: ${item.supportedInputs.map(escapeHtml).join(" · ")}</small>
         <small class="template-requirement">${item.supportedInputs.includes("motion") ? "Камера запрашивается при запуске" : "Камера не требуется"}</small>
-        <div class="template-actions"><button class="outline" data-details-template="" + escapeHtml(item.id) + "">Подробнее</button><button class="primary" data-play-template="${escapeHtml(item.id)}">▶ Играть</button><button class="outline" data-create-template="${escapeHtml(item.id)}">Создать на основе</button></div>
+        <div class="template-actions"><button class="outline" data-details-template="${escapeHtml(item.id)}">Подробнее</button><button class="primary" data-play-template="${escapeHtml(item.id)}">▶ Играть</button><button class="outline" data-create-template="${escapeHtml(item.id)}">Создать на основе</button></div>
       </div>
     </article>`;
   }).join("") : '<p class="empty">Игры по этому запросу не найдены.</p>');
