@@ -324,7 +324,7 @@ function renderPreview() {
   const runtimeObjects = previewRuntime?.objects ?? Object.fromEntries(scene.objects.map((obj) => [obj.id, obj]));
   const visible = Object.values(runtimeObjects).filter((obj) => obj.visible);
   stage.classList.add("preview-mode");
-  stage.innerHTML = `<div class="preview-hud"><b>ПРЕДПРОСМОТР · ФИЗИКА</b><span id="motionInputStatus">ДВИЖЕНИЕ: ОЖИДАНИЕ КАМЕРЫ</span><span>Очки: <strong id="previewScore">${previewScore}</strong></span><button type="button" id="toggleMotionProfile">Режим: стоя</button><button type="button" id="toggleMotionCamera">Включить камеру</button><button type="button" id="stopPreview">Остановить</button></div>` + visible.map((obj) => {
+  stage.innerHTML = `<div class="preview-hud"><b>ПРЕДПРОСМОТР · ФИЗИКА</b><span id="motionInputStatus">ДВИЖЕНИЕ: ОЖИДАНИЕ КАМЕРЫ</span><span>Очки: <strong id="previewScore">${previewScore}</strong></span><button type="button" id="toggleMotionProfile">Режим: стоя</button><button type="button" id="toggleMotionCamera">Включить камеру</button><button type="button" id="stopPreview">Остановить</button></div>` + renderAvatarFigure(project.avatar) + visible.map((obj) => {
     const left = Math.max(2, Math.min(98, (obj.x + 10) * 5));
     const top = Math.max(8, Math.min(95, (10 - obj.y) * 5));
     const glyph = obj.type === "target" ? "◎" : obj.type === "platform" ? "▰" : obj.type === "spawn" ? "⌖" : obj.type === "text" ? "T" : "◇";
