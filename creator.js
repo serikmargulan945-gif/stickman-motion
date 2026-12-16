@@ -21,7 +21,7 @@ let previewRuntime = null;
 let previewFrameId = 0;
 let previewLastFrame = 0;
 let motionLastFrameAt = 0;
-let motionProfile = "standing";
+let motionProfile = "сидя";
 const motionCamera = new MotionCamera();
 let motionVideoElement = null;
 const motionBridge = new MotionGameBridge({ onEvent: (motionEvent) => {
