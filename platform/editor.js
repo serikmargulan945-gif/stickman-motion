@@ -68,6 +68,25 @@ export function addSceneObject(project, sceneId, objectInput) {
   return replaceScene(project, sceneId, { ...scene, objects: [...scene.objects, object] });
 }
 
+/** Moves or resizes one object while keeping project updates immutable. */
+export function updateSceneObject(project, sceneId, objectId, changes = {}) {
+  const scene = project?.scenes?.find((item) => item.id === sceneId);
+  if (!scene) throw new Error("Scene not found: " + sceneId);
+  const current = scene.objects.find((item) => item.id === objectId);
+  if (!current) throw new Error("Object not found: " + objectId);
+  const updated = {
+    ...current,
+    x: changes.x === undefined ? current.x : finiteRange(changes.x, "Object x", -100, 100, current.x),
+    y: changes.y === undefined ? current.y : finiteRange(changes.y, "Object y", -100, 100, current.y),
+    z: changes.z === undefined ? current.z : finiteRange(changes.z, "Object z", -100, 100, current.z),
+    scale: changes.scale === undefined ? current.scale : finiteRange(changes.scale, "Object scale", 0.1, 10, current.scale),
+  };
+  return replaceScene(project, sceneId, {
+    ...scene,
+    objects: scene.objects.map((item) => item.id === objectId ? updated : item),
+  });
+}
+
 export function addActionBlock(project, sceneId, blockInput) {
   const scene = project?.scenes?.find((item) => item.id === sceneId);
   if (!scene) throw new Error("Scene not found: " + sceneId);
