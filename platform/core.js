@@ -174,6 +174,44 @@ export function createMotionSDKFrame(landmarks, timestamp = 0, options = {}) {
   });
 }
 
+/** Converts seated upper-body movement into neutral movement axes.
+ * Requires only shoulders; legs and hips may be outside the camera frame.
+ */
+export class SeatedMotionController {
+  constructor({ sensitivityX = 5.5, sensitivityZ = 6, deadZone = 0.12 } = {}) {
+    this.sensitivityX = Number.isFinite(sensitivityX) ? Math.max(0.1, Math.min(12, sensitivityX)) : 5.5;
+    this.sensitivityZ = Number.isFinite(sensitivityZ) ? Math.max(0.1, Math.min(12, sensitivityZ)) : 6;
+    this.deadZone = Number.isFinite(deadZone) ? Math.max(0, Math.min(0.8, deadZone)) : 0.12;
+    this.baseline = null;
+  }
+
+  update(frame) {
+    const left = frame?.source === "motion" ? frame.positions?.leftShoulder : null;
+    const right = frame?.source === "motion" ? frame.positions?.rightShoulder : null;
+    if (!left || !right || ![left.x, left.z, right.x, right.z].every(Number.isFinite)) {
+      this.baseline = null;
+      return Object.freeze({ x: 0, z: 0, ready: false });
+    }
+    const center = { x: (left.x + right.x) / 2, z: (left.z + right.z) / 2 };
+    if (!this.baseline) {
+      this.baseline = center;
+      return Object.freeze({ x: 0, z: 0, ready: true });
+    }
+    const applyDeadZone = (value) => {
+      const magnitude = Math.abs(value);
+      if (magnitude <= this.deadZone) return 0;
+      return Math.sign(value) * (magnitude - this.deadZone) / (1 - this.deadZone);
+    };
+    const x = applyDeadZone(clampUnit((center.x - this.baseline.x) * this.sensitivityX));
+    const z = applyDeadZone(clampUnit((center.z - this.baseline.z) * this.sensitivityZ));
+    return Object.freeze({ x, z, ready: true });
+  }
+
+  reset() {
+    this.baseline = null;
+  }
+}
+
 /** Small stable façade for games. Stale camera frames are never replayed as live input. */
 export class MotionSDK {
   constructor({ staleAfterMs = 300 } = {}) {
