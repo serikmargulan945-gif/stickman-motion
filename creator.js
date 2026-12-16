@@ -1,0 +1,157 @@
+import { gameCatalog } from "./platform/catalog.js";
+import { createEditorProject, addEditorScene, addSceneObject, addActionBlock, validateEditorProject } from "./platform/editor.js";
+
+const $ = (selector) => document.querySelector(selector);
+const catalogRoot = $("#catalogGrid");
+const editorRoot = $("#editorWorkspace");
+const toast = $("#toast");
+let project = null;
+let activeSceneId = null;
+let selectedTemplate = null;
+let toastTimer = 0;
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+}
+function notify(message) {
+  toast.textContent = message;
+  toast.classList.add("visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("visible"), 2400);
+}
+function showView(name) {
+  document.querySelectorAll("[data-view]").forEach((node) => node.classList.toggle("active", node.dataset.view === name));
+  document.querySelectorAll("[data-nav]").forEach((node) => node.classList.toggle("active", node.dataset.nav === name));
+}
+function renderCatalog(query = "") {
+  const templates = gameCatalog.list({ query });
+  catalogRoot.innerHTML = templates.length ? templates.map((item) => `
+    <article class="template-card">
+      <div class="template-art ${escapeHtml(item.category)}"><span>${item.category === "motion" ? "✦" : item.category === "adventure" ? "◆" : "↗"}</span></div>
+      <div class="template-info"><div class="chips"><span>${escapeHtml(item.category)}</span><span>Для новичков</span></div>
+        <h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p>
+        <small>Управление: ${item.supportedInputs.map(escapeHtml).join(" · ")}</small>
+        <button class="primary full" data-create-template="${escapeHtml(item.id)}">Создать на основе шаблона</button>
+      </div>
+    </article>`).join("") : '<p class="empty">Ничего не найдено. Попробуй другое название.</p>';
+}
+function createFromTemplate(templateId) {
+  selectedTemplate = gameCatalog.get(templateId);
+  if (!selectedTemplate) return;
+  const title = selectedTemplate.title;
+  const slug = title.toLocaleLowerCase("ru").replace(/[^a-zа-я0-9]+/giu, "-").replace(/^-|-$/g, "").replace(/[^a-z0-9-]/g, "game").slice(0, 30);
+  const id = ("game-" + slug).replace(/-+/g, "-").slice(0, 64);
+  try {
+    project = createEditorProject(gameCatalog.createManifest(templateId, {
+      id: id.length >= 3 ? id : "my-game",
+      title,
+      creator: "Игрок",
+    }));
+    project = addEditorScene(project, { id: "main", name: "Главная сцена" });
+    activeSceneId = "main";
+    showView("editor");
+    renderEditor();
+    notify("Проект создан. Добавь объекты и события.");
+  } catch (error) { notify(error.message); }
+}
+function currentScene() { return project?.scenes.find((scene) => scene.id === activeSceneId) ?? null; }
+function renderEditor() {
+  if (!project) {
+    editorRoot.innerHTML = '<div class="empty-state"><div class="empty-icon">✦</div><h2>Начни с шаблона</h2><p>Выбери игру в каталоге, чтобы открыть конструктор.</p><button class="primary" data-go-catalog>Открыть каталог</button></div>';
+    return;
+  }
+  const scene = currentScene();
+  if (!scene) return;
+  $("#projectTitle").textContent = project.game.title;
+  $("#projectMeta").textContent = project.game.supportedInputs.join(" · ") + " · " + project.game.id;
+  $("#sceneName").textContent = scene.name;
+  $("#sceneCount").textContent = String(project.scenes.length);
+  $("#objectCount").textContent = String(scene.objects.length);
+  $("#blockCount").textContent = String(scene.blocks.length);
+  $("#sceneObjects").innerHTML = scene.objects.length ? scene.objects.map((obj) => `
+    <div class="object-row"><span class="object-icon">${obj.type === "target" ? "◎" : obj.type === "platform" ? "▰" : obj.type === "text" ? "T" : obj.type === "spawn" ? "⌖" : "◇"}</span>
+      <span><b>${escapeHtml(obj.name)}</b><small>${escapeHtml(obj.type)} · x ${obj.x}, y ${obj.y}</small></span><span class="object-state">${obj.visible ? "Видим" : "Скрыт"}</span>
+    </div>`).join("") : '<p class="muted small">Пока нет объектов. Добавь первый справа.</p>';
+  $("#sceneBlocks").innerHTML = scene.blocks.length ? scene.blocks.map((block) => `
+    <div class="block-row"><span class="block-dot"></span><span><b>${escapeHtml(block.event)}</b><small>${escapeHtml(block.when || "любое событие")} → ${escapeHtml(block.action)}</small></span></div>`).join("") : '<p class="muted small">Событий пока нет. Добавь блок ниже.</p>';
+  $("#sceneSelector").innerHTML = project.scenes.map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === activeSceneId ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("");
+  $("#exportStatus").textContent = "Изменения сохраняются в этом браузере.";
+  try { localStorage.setItem("stickman-creator-project", JSON.stringify(project)); } catch {}
+}
+function addObject(type) {
+  if (!project || !currentScene()) return;
+  const count = currentScene().objects.length + 1;
+  const names = { target: "Цель " + count, platform: "Платформа " + count, spawn: "Точка появления " + count, text: "Текст " + count, sprite: "Объект " + count };
+  const id = type + "_" + count;
+  try {
+    project = addSceneObject(project, activeSceneId, { id, type, name: names[type], x: 0, y: count * 1.5, z: 0, scale: 1 });
+    renderEditor(); notify("Объект добавлен.");
+  } catch (error) { notify(error.message); }
+}
+function addBlock(event, action, when, targetId) {
+  if (!project || !currentScene()) return;
+  const count = currentScene().blocks.length + 1;
+  try {
+    project = addActionBlock(project, activeSceneId, { id: "block_" + count, event, action, when, targetId: targetId || null, value: action === "addScore" ? 1 : 1 });
+    renderEditor(); notify("Блок события добавлен.");
+  } catch (error) { notify(error.message); }
+}
+
+catalogRoot.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-create-template]");
+  if (button) createFromTemplate(button.dataset.createTemplate);
+});
+document.addEventListener("click", (event) => {
+  const nav = event.target.closest("[data-nav]");
+  if (nav) showView(nav.dataset.nav);
+  if (event.target.closest("[data-go-catalog]")) showView("catalog");
+  const object = event.target.closest("[data-add-object]");
+  if (object) addObject(object.dataset.addObject);
+  const block = event.target.closest("[data-add-block]");
+  if (block) {
+    const scene = currentScene();
+    const targetId = scene?.objects[0]?.id;
+    const spec = {
+      "start-score": ["onStart", "addScore", null, null],
+      "tap-score": ["onTap", "addScore", null, null],
+      "reach-target": ["onMotionAction", "addScore", "reach.left", null],
+      "hands-up": ["onGesture", "addScore", "hands.up", null],
+      "move-target": ["onMotionAction", "moveObject", "reach.right", targetId],
+    }[block.dataset.addBlock];
+    if (spec) addBlock(...spec);
+  }
+});
+$("#catalogSearch").addEventListener("input", (event) => renderCatalog(event.target.value));
+$("#sceneSelector").addEventListener("change", (event) => { activeSceneId = event.target.value; renderEditor(); });
+$("#addScene").addEventListener("click", () => {
+  if (!project) return;
+  const id = "scene_" + (project.scenes.length + 1);
+  project = addEditorScene(project, { id, name: "Сцена " + (project.scenes.length + 1) });
+  activeSceneId = id; renderEditor(); notify("Новая сцена добавлена.");
+});
+$("#renameProject").addEventListener("click", () => {
+  if (!project) return;
+  const title = prompt("Название игры", project.game.title);
+  if (!title?.trim()) return;
+  const manifest = gameCatalog.createManifest(selectedTemplate.id, {
+    id: project.game.id, title: title.trim().slice(0, 60), creator: project.game.creator, version: project.game.version,
+  });
+  project = Object.freeze({ ...project, game: manifest });
+  renderEditor(); notify("Название обновлено.");
+});
+$("#exportProject").addEventListener("click", () => {
+  if (!project) return;
+  try {
+    validateEditorProject(project);
+    const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = project.game.id + ".stickman-game.json";
+    link.click(); URL.revokeObjectURL(url);
+    $("#exportStatus").textContent = "Файл проекта подготовлен.";
+    notify("Проект экспортирован в JSON.");
+  } catch (error) { notify("Не удалось проверить проект: " + error.message); }
+});
+$("#backHome").addEventListener("click", () => { window.location.href = "./index.html"; });
+renderCatalog();
+renderEditor();
