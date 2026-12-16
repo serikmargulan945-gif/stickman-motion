@@ -57,21 +57,28 @@ function showView(name) {
   document.querySelectorAll("[data-view]").forEach((node) => node.classList.toggle("active", node.dataset.view === name));
   document.querySelectorAll("[data-nav]").forEach((node) => node.classList.toggle("active", node.dataset.nav === name));
 }
-function renderCatalog(query = "") {
-  const templates = gameCatalog.list({ query });
+let activeCategory = "all";
+function renderCatalog(query = "", category = activeCategory) {
+  activeCategory = category;
+  const templates = gameCatalog.list({ query, category: category === "all" ? undefined : category });
   const continueButton = hasSavedProject ? '<button class="outline continue-project" data-continue-project>Продолжить последний проект ↗</button>' : "";
-  catalogRoot.innerHTML = continueButton + (templates.length ? templates.map((item) => `
+  catalogRoot.innerHTML = continueButton + (templates.length ? templates.map((item) => {
+    const glyph = item.category === "motion" ? "✦" : item.category === "adventure" ? "◆" : "↗";
+    const categoryName = item.category === "motion" ? "Движение" : item.category === "adventure" ? "Приключение" : "Аркада";
+    return `
     <article class="template-card">
-      <div class="template-art ${escapeHtml(item.category)}"><span>${item.category === "motion" ? "✦" : item.category === "adventure" ? "◆" : "↗"}</span></div>
-      <div class="template-info"><div class="chips"><span>${escapeHtml(item.category)}</span><span>Для новичков</span></div>
+      <div class="template-art ${escapeHtml(item.category)}"><span>${glyph}</span></div>
+      <div class="template-info"><div class="chips"><span>${categoryName}</span><span>Демо</span></div>
         <h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p>
         <small>Управление: ${item.supportedInputs.map(escapeHtml).join(" · ")}</small>
-        <small class="template-requirement">${item.supportedInputs.includes("motion") ? "Камера включится при запуске предпросмотра" : "Камера не требуется"}</small>
-        <button class="primary full" data-create-template="${escapeHtml(item.id)}">Создать игру</button>
+        <small class="template-requirement">${item.supportedInputs.includes("motion") ? "Камера запрашивается при запуске" : "Камера не требуется"}</small>
+        <div class="template-actions"><button class="primary" data-play-template="${escapeHtml(item.id)}">▶ Играть</button><button class="outline" data-create-template="${escapeHtml(item.id)}">Создать на основе</button></div>
       </div>
-    </article>`).join("") : '<p class="empty">Ничего не найдено. Попробуй другое название.</p>');
+    </article>`;
+  }).join("") : '<p class="empty">Игры по этому запросу не найдены.</p>');
+  document.querySelectorAll("[data-category]").forEach((button) => button.classList.toggle("active", button.dataset.category === activeCategory));
 }
-function createFromTemplate(templateId) {
+function createFromTemplate(templateId, launch = false) {
   selectedTemplate = gameCatalog.get(templateId);
   if (!selectedTemplate) return;
   const title = selectedTemplate.title;
@@ -88,7 +95,8 @@ function createFromTemplate(templateId) {
     persistProject();
     showView("editor");
     renderEditor();
-    notify("Проект создан. Добавь объекты и события.");
+    if (launch) { startPreview(); notify("Запущено демо. Нажимай на объекты, чтобы проверить игру."); }
+    else notify("Проект создан. Добавь объекты и события.");
   } catch (error) { notify(error.message); }
 }
 function currentScene() { return project?.scenes.find((scene) => scene.id === activeSceneId) ?? null; }
@@ -289,9 +297,13 @@ function restoreProject() {
 catalogRoot.addEventListener("click", (event) => {
   const resume = event.target.closest("[data-continue-project]");
   if (resume && restoreProject()) { showView("editor"); renderEditor(); notify("Последний проект восстановлен."); return; }
+  const playButton = event.target.closest("[data-play-template]");
+  if (playButton) { createFromTemplate(playButton.dataset.playTemplate, true); return; }
   const button = event.target.closest("[data-create-template]");
   if (button) createFromTemplate(button.dataset.createTemplate);
 });
+document.querySelectorAll("[data-category]").forEach((button) => button.addEventListener("click", () => renderCatalog($("#catalogSearch").value, button.dataset.category)));
+document.querySelectorAll("[data-scroll-games]").forEach((button) => button.addEventListener("click", () => $("#gamesSection").scrollIntoView({ behavior: "smooth", block: "start" })));
 document.addEventListener("click", (event) => {
   if (event.target.closest("#playPreview")) { startPreview(); return; }
   if (event.target.closest("#toggleMotionProfile")) {
@@ -337,7 +349,7 @@ document.addEventListener("click", (event) => {
     if (spec) addBlock(...spec);
   }
 });
-$("#catalogSearch").addEventListener("input", (event) => renderCatalog(event.target.value));
+$("#catalogSearch").addEventListener("input", (event) => renderCatalog(event.target.value, activeCategory));
 document.addEventListener("change", (event) => { if (event.target.id === "sceneSelector") { activeSceneId = event.target.value; renderEditor(); } });
 document.addEventListener("click", (event) => { if (event.target.closest("#addScene")) {
   if (!project) return;
@@ -362,7 +374,7 @@ $("#exportProject").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.href = url; link.download = project.game.id + ".mova-game.json";
+    link.href = url; link.download = project.game.id + ".game-project.json";
     link.click(); URL.revokeObjectURL(url);
     $("#exportStatus").textContent = "Файл проекта подготовлен.";
     notify("Проект экспортирован в JSON.");
