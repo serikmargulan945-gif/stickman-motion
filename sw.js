@@ -1,4 +1,4 @@
-const CACHE_NAME = "stickman-motion-v27";
+const CACHE_NAME = "stickman-motion-v28";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./platform/core.js", "./platform/catalog.js", "./platform/editor.js", "./creator.html", "./creator.js", "./creator.css"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
