@@ -31,6 +31,8 @@ jobs:
           PY
           node --check --input-type=module < /tmp/stickman-motion-module.js
           node --check creator.js
+          node --check platform/motion-bridge.js
+          node --check platform/motion-camera.js
 
       - name: Run platform core tests
         run: node --test platform/*.test.js
