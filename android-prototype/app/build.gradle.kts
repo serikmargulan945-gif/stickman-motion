@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1-camera-test"
+        versionName = "0.2-platform-preview"
     }
 
     sourceSets.getByName("main").assets.srcDir(
@@ -74,6 +74,7 @@ tasks.named("preBuild").configure {
 dependencies {
     val cameraX = "1.4.2"
     implementation("androidx.core:core:1.15.0")
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.camera:camera-core:$cameraX")
     implementation("androidx.camera:camera-camera2:$cameraX")
