@@ -182,6 +182,8 @@ function ensureMotionVideo(stage) {
     });
   }
   stage.appendChild(motionVideoElement);
+  const cameraButton = stage.querySelector("#toggleMotionCamera");
+  if (cameraButton) cameraButton.textContent = motionCamera.running ? "Отключить камеру" : "Включить камеру";
 }
 async function toggleMotionCamera() {
   const button = editorRoot.querySelector("#toggleMotionCamera");
