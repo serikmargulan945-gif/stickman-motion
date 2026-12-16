@@ -13,7 +13,7 @@ let activeSceneId = null;
 let selectedTemplate = null;
 let toastTimer = 0;
 let dragState = null;
-const PROJECT_STORAGE_KEY = "stickman-creator-project";
+// Keep the legacy storage key so existing saved projects remain available after the rebrand.\nconst PROJECT_STORAGE_KEY = "stickman-creator-project";
 let hasSavedProject = false;
 let previewActive = false;
 let previewScore = 0;
@@ -361,7 +361,7 @@ $("#exportProject").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.href = url; link.download = project.game.id + ".stickman-game.json";
+    link.href = url; link.download = project.game.id + ".mova-game.json";
     link.click(); URL.revokeObjectURL(url);
     $("#exportStatus").textContent = "Файл проекта подготовлен.";
     notify("Проект экспортирован в JSON.");
