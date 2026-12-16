@@ -1,11 +1,9 @@
-const ACTIONS = Object.freeze(["reach.left", "reach.right", "lean.x", "lean.y", "head.pitch"]);
+const ACTIONS = Object.freeze(["reach.left", "reach.right", "lean.x"]);
 const GESTURES = Object.freeze(["hands.up", "hands.together", "torso.visible"]);
 const ACTION_POINTS = Object.freeze({
   "reach.left": ["leftShoulder", "leftWrist"],
   "reach.right": ["rightShoulder", "rightWrist"],
   "lean.x": ["head", "leftHip", "rightHip"],
-  "lean.y": ["head", "leftHip", "rightHip"],
-  "head.pitch": ["head", "leftShoulder", "rightShoulder"],
 });
 const GESTURE_POINTS = Object.freeze({
   "hands.up": ["leftWrist", "rightWrist", "leftShoulder", "rightShoulder"],
@@ -16,7 +14,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 /**
  * Converts normalized MotionSDK frames into one-shot game events.
- * It deliberately knows nothing about cameras, pose models, or game runtimes.
+ * Only actions currently produced by createMotionSDKFrame are exposed.
  */
 export class MotionGameBridge {
   constructor({ onEvent, threshold = 0.35, minConfidence = 0.55, staleAfterMs = 300, cooldownMs = 180 } = {}) {
@@ -48,9 +46,8 @@ export class MotionGameBridge {
     const events = [];
     for (const name of ACTIONS) {
       const value = Number.isFinite(frame.actions[name]) ? clamp(frame.actions[name], -1, 1) : 0;
-      const points = ACTION_POINTS[name];
-      const confident = points.every((point) => Number.isFinite(frame.confidence?.[point]) &&
-        frame.confidence[point] >= this.minConfidence);
+      const confident = ACTION_POINTS[name].every((point) =>
+        Number.isFinite(frame.confidence?.[point]) && frame.confidence[point] >= this.minConfidence);
       const active = confident && (name.startsWith("reach.") ? value >= this.threshold : Math.abs(value) >= this.threshold);
       const wasActive = this.activeActions.has(name);
       if (active && !wasActive && now - (this.lastActionAt[name] ?? -Infinity) >= this.cooldownMs) {
@@ -63,9 +60,8 @@ export class MotionGameBridge {
       else this.activeActions.delete(name);
     }
     for (const name of GESTURES) {
-      const points = GESTURE_POINTS[name];
-      const confident = points.every((point) => Number.isFinite(frame.confidence?.[point]) &&
-        frame.confidence[point] >= this.minConfidence);
+      const confident = GESTURE_POINTS[name].every((point) =>
+        Number.isFinite(frame.confidence?.[point]) && frame.confidence[point] >= this.minConfidence);
       const active = confident && frame.gestures[name] === true;
       const wasActive = this.activeGestures.has(name);
       if (active && !wasActive) {
