@@ -1,5 +1,5 @@
-const CACHE_NAME = "stickman-motion-v32";
-const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./platform/core.js", "./platform/catalog.js", "./platform/editor.js", "./platform/runtime.js", "./platform/motion-bridge.js", "./creator.html", "./creator.js", "./creator.css"];
+const CACHE_NAME = "stickman-motion-v33";
+const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./platform/core.js", "./platform/catalog.js", "./platform/editor.js", "./platform/runtime.js", "./platform/motion-bridge.js", "./platform/motion-camera.js", "./creator.html", "./creator.js", "./creator.css"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
 });
