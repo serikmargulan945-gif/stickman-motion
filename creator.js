@@ -10,6 +10,8 @@ let activeSceneId = null;
 let selectedTemplate = null;
 let toastTimer = 0;
 let dragState = null;
+const PROJECT_STORAGE_KEY = "stickman-creator-project";
+let hasSavedProject = false;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -26,7 +28,8 @@ function showView(name) {
 }
 function renderCatalog(query = "") {
   const templates = gameCatalog.list({ query });
-  catalogRoot.innerHTML = templates.length ? templates.map((item) => `
+  const continueButton = hasSavedProject ? '<button class="outline continue-project" data-continue-project>Продолжить последний проект ↗</button>' : "";
+  catalogRoot.innerHTML = continueButton + (templates.length ? templates.map((item) => `
     <article class="template-card">
       <div class="template-art ${escapeHtml(item.category)}"><span>${item.category === "motion" ? "✦" : item.category === "adventure" ? "◆" : "↗"}</span></div>
       <div class="template-info"><div class="chips"><span>${escapeHtml(item.category)}</span><span>Для новичков</span></div>
@@ -34,7 +37,7 @@ function renderCatalog(query = "") {
         <small>Управление: ${item.supportedInputs.map(escapeHtml).join(" · ")}</small>
         <button class="primary full" data-create-template="${escapeHtml(item.id)}">Создать на основе шаблона</button>
       </div>
-    </article>`).join("") : '<p class="empty">Ничего не найдено. Попробуй другое название.</p>';
+    </article>`).join("") : '<p class="empty">Ничего не найдено. Попробуй другое название.</p>');
 }
 function createFromTemplate(templateId) {
   selectedTemplate = gameCatalog.get(templateId);
@@ -50,6 +53,7 @@ function createFromTemplate(templateId) {
     }));
     project = addEditorScene(project, { id: "main", name: "Главная сцена" });
     activeSceneId = "main";
+    persistProject();
     showView("editor");
     renderEditor();
     notify("Проект создан. Добавь объекты и события.");
@@ -85,7 +89,7 @@ function renderEditor() {
     <div class="block-row"><span class="block-dot"></span><span><b>${escapeHtml(block.event)}</b><small>${escapeHtml(block.when || "любое событие")} → ${escapeHtml(block.action)}</small></span></div>`).join("") : '<p class="muted small">Событий пока нет. Добавь блок ниже.</p>';
   $("#sceneSelector").innerHTML = project.scenes.map((item) => `<option value="${escapeHtml(item.id)}" ${item.id === activeSceneId ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("");
   $("#exportStatus").textContent = "Изменения сохраняются в этом браузере.";
-  try { localStorage.setItem("stickman-creator-project", JSON.stringify(project)); } catch {}
+  persistProject();
 }
 function addObject(type) {
   if (!project || !currentScene()) return;
@@ -106,7 +110,36 @@ function addBlock(event, action, when, targetId) {
   } catch (error) { notify(error.message); }
 }
 
+function persistProject() {
+  if (!project) return;
+  try {
+    localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify({ schemaVersion: 1, project, activeSceneId, templateId: selectedTemplate?.id ?? null }));
+    hasSavedProject = true;
+  } catch { notify("Не удалось сохранить проект. Проверь свободное место в браузере."); }
+}
+function restoreProject() {
+  try {
+    const raw = localStorage.getItem(PROJECT_STORAGE_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    const candidate = saved?.project ?? saved;
+    if (!validateEditorProject(candidate)) return false;
+    if (!candidate.scenes.length) return false;
+    project = candidate;
+    activeSceneId = candidate.scenes.some((scene) => scene.id === saved.activeSceneId) ? saved.activeSceneId : candidate.scenes[0].id;
+    selectedTemplate = saved.templateId ? gameCatalog.get(saved.templateId) : gameCatalog.list().find((item) => JSON.stringify(item.supportedInputs) === JSON.stringify(candidate.game.supportedInputs)) ?? null;
+    hasSavedProject = true;
+    return true;
+  } catch {
+    try { localStorage.removeItem(PROJECT_STORAGE_KEY); } catch {}
+    hasSavedProject = false;
+    return false;
+  }
+}
+
 catalogRoot.addEventListener("click", (event) => {
+  const resume = event.target.closest("[data-continue-project]");
+  if (resume && restoreProject()) { showView("editor"); renderEditor(); notify("Последний проект восстановлен."); return; }
   const button = event.target.closest("[data-create-template]");
   if (button) createFromTemplate(button.dataset.createTemplate);
 });
@@ -193,5 +226,6 @@ function finishObjectDrag(event) {
 editorRoot.addEventListener("pointerup", finishObjectDrag);
 editorRoot.addEventListener("pointercancel", finishObjectDrag);
 $("#backHome").addEventListener("click", () => { window.location.href = "./index.html"; });
+hasSavedProject = restoreProject();
 renderCatalog();
 renderEditor();
