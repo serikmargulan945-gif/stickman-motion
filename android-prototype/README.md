@@ -1,6 +1,6 @@
-# Stickman Motion — Android camera and pose prototype
+# Stickman Motion — Android platform preview
 
-This is an isolated native Android prototype. It does not replace or modify the published web game.
+The launcher now opens the Stickman Motion web platform inside an Android WebView using `WebViewAssetLoader` and packaged app assets. The earlier native CameraX/3D mannequin diagnostic screen remains in the project as a separate, non-launcher activity.
 
 ## Current implementation
 
@@ -27,21 +27,22 @@ This is an isolated native Android prototype. It does not replace or modify the 
 
 ## Build
 
-GitHub Actions builds a debug APK on branch `experiment/instanthmr-android`:
+GitHub Actions packages the web platform (`index.html`, creator pages and `platform/` modules) into Android assets and builds a debug APK on branch `experiment/instanthmr-android`:
 
 1. Open the repository's Actions tab.
 2. Select **Build Stickman Motion Android prototype**.
 3. Open the latest successful run on branch `experiment/instanthmr-android`.
-4. Download artifact `instanthmr-camera-test-debug`.
+4. Download artifact `stickman-motion-platform-debug`.
 
-The workflow runs JVM unit tests, builds the debug APK and uploads the artifact.
+The workflow runs browser-module syntax checks, platform unit tests, native JVM tests, builds the debug APK and uploads the artifact.
 
-## Next engineering stage
+## Current limitations
 
-1. Verify camera-to-overlay alignment on the target phone in portrait and landscape.
-2. Validate 3D mannequin proportions, depth direction and joint alignment on the target phone.
-3. Replace procedural segments with a properly weighted humanoid rig and add stable limb orientation/retargeting.
-4. Only then evaluate InstantHMR/MHR as an optional higher-detail path.
+- The packaged WebView version needs a first-launch internet connection for Three.js and MediaPipe CDN assets; a fully offline asset bundle is not complete.
+- The WebView camera permission flow and app-to-browser camera behavior still need verification on the target phone.
+- The native CameraX diagnostic activity is preserved but is not the launcher screen.
+- The web platform's seated motion controller is driven by shoulder movement; camera positioning, tracking quality and response latency require real-device tuning.
+- Online multiplayer, accounts, cloud publishing and full user-generated game sharing are not complete.
 
 InstantHMR is not a single model file. Its upstream pipeline requires person detection, crop generation, camera conditioning, the model graph and a separate MHR decoder. The model weights and MHR decoder are under the SAM License; review the exact licence and intended-use conditions before bundling any weights. No InstantHMR weights are included in this prototype.
 
