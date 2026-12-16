@@ -62,6 +62,7 @@ function renderEditor() {
   }
   const scene = currentScene();
   if (!scene) return;
+  editorRoot.innerHTML = '<div class="editor-layout"><div class="workspace-card"><div class="scene-toolbar"><div><b id="sceneName">Главная сцена</b><div class="muted small">Редактирование сцены</div></div><div><select id="sceneSelector" aria-label="Выбор сцены"></select> <button id="addScene" class="outline">+ Сцена</button></div></div><div class="scene-stage"><div class="scene-placeholder"><b>Пространство сцены</b><span>Объекты и игровые элементы будут отображаться здесь.</span></div></div><div class="stats"><span class="stat">Сцен: <b id="sceneCount">1</b></span><span class="stat">Объектов: <b id="objectCount">0</b></span><span class="stat">Блоков: <b id="blockCount">0</b></span></div><div class="tool-section"><h3>Объекты сцены</h3><div id="sceneObjects" class="object-list"></div></div><div class="tool-section"><h3>Логика игры</h3><div id="sceneBlocks" class="block-list"></div></div></div><aside class="tool-card"><h3>Добавить объект</h3><p>Выбери элемент для текущей сцены.</p><div class="tool-buttons"><button data-add-object="target">◎ Цель</button><button data-add-object="platform">▰ Платформа</button><button data-add-object="spawn">⌖ Появление</button><button data-add-object="text">T Текст</button><button data-add-object="sprite">◇ Объект</button></div><div class="tool-section"><h3>Добавить событие</h3><p>Событие запускает простое игровое действие.</p><div class="tool-buttons"><button data-add-block="start-score">▶ Старт → очки</button><button data-add-block="tap-score">☝ Касание → очки</button><button data-add-block="reach-target">↗ Reach left</button><button data-add-block="hands-up">↑ Руки вверх</button><button data-add-block="move-target">→ Reach right</button></div></div><div class="tool-section"><button id="renameProject" class="outline">Переименовать игру</button><p id="exportStatus" class="export-line">Изменения сохраняются в этом браузере.</p></div></aside></div>';
   $("#projectTitle").textContent = project.game.title;
   $("#projectMeta").textContent = project.game.supportedInputs.join(" · ") + " · " + project.game.id;
   $("#sceneName").textContent = scene.name;
@@ -122,14 +123,14 @@ document.addEventListener("click", (event) => {
   }
 });
 $("#catalogSearch").addEventListener("input", (event) => renderCatalog(event.target.value));
-$("#sceneSelector").addEventListener("change", (event) => { activeSceneId = event.target.value; renderEditor(); });
-$("#addScene").addEventListener("click", () => {
+document.addEventListener("change", (event) => { if (event.target.id === "sceneSelector") { activeSceneId = event.target.value; renderEditor(); } });
+document.addEventListener("click", (event) => { if (event.target.closest("#addScene")) {
   if (!project) return;
   const id = "scene_" + (project.scenes.length + 1);
   project = addEditorScene(project, { id, name: "Сцена " + (project.scenes.length + 1) });
   activeSceneId = id; renderEditor(); notify("Новая сцена добавлена.");
-});
-$("#renameProject").addEventListener("click", () => {
+} });
+document.addEventListener("click", (event) => { if (event.target.closest("#renameProject")) {
   if (!project) return;
   const title = prompt("Название игры", project.game.title);
   if (!title?.trim()) return;
@@ -138,7 +139,7 @@ $("#renameProject").addEventListener("click", () => {
   });
   project = Object.freeze({ ...project, game: manifest });
   renderEditor(); notify("Название обновлено.");
-});
+} });
 $("#exportProject").addEventListener("click", () => {
   if (!project) return;
   try {
