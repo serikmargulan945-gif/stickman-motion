@@ -307,8 +307,14 @@ document.addEventListener("click", (event) => {
     return;
   }
   const nav = event.target.closest("[data-nav]");
-  if (nav) showView(nav.dataset.nav);
-  if (event.target.closest("[data-go-catalog]")) showView("catalog");
+  if (nav) {
+    if (nav.dataset.nav !== "editor" && previewActive) stopPreview();
+    showView(nav.dataset.nav);
+  }
+  if (event.target.closest("[data-go-catalog]")) {
+    if (previewActive) stopPreview();
+    showView("catalog");
+  }
   const object = event.target.closest("[data-add-object]");
   if (object) addObject(object.dataset.addObject);
   const block = event.target.closest("[data-add-block]");
