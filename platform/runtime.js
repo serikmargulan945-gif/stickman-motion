@@ -1,6 +1,8 @@
 import { validateEditorProject } from "./editor.js";
 const MAX_SCORE = 1_000_000;
 const MAX_LOG = 50;
+const GRAVITY = 24;
+const FLOOR_Y = -10;
 function freezeState(state) {
   for (const object of Object.values(state.objects)) Object.freeze(object);
   Object.freeze(state.objects); Object.freeze(state.eventLog);
@@ -13,7 +15,7 @@ export function createGameRuntime(project, sceneId) {
   const objects = Object.create(null);
   for (const object of scene.objects) objects[object.id] = {
     id: object.id, type: object.type, name: object.name, x: object.x, y: object.y,
-    z: object.z, scale: object.scale, visible: object.visible,
+    z: object.z, scale: object.scale, visible: object.visible, velocityY: 0, grounded: object.type !== "sprite",
   };
   return freezeState({ project, sceneId, score: 0, objects, status: "running", eventLog: [] });
 }
@@ -45,4 +47,40 @@ export function dispatchGameEvent(state, event, payload = {}) {
   }
   if (next.eventLog.length > MAX_LOG) next.eventLog.splice(0, next.eventLog.length - MAX_LOG);
   return freezeState(next);
+}
+
+/** Advances the 2D preview physics. Sprite objects fall, land on the floor, and collide with platforms. */
+export function stepGameRuntime(state, deltaSeconds, options = {}) {
+  if (!state || state.status !== "running") return state;
+  const dt = Math.max(0, Math.min(0.05, Number.isFinite(deltaSeconds) ? deltaSeconds : 0));
+  if (dt === 0) return state;
+  const gravity = Number.isFinite(options.gravity) ? Math.max(0, Math.min(100, options.gravity)) : GRAVITY;
+  const nextObjects = Object.fromEntries(Object.entries(state.objects).map(([id, object]) => [id, { ...object }]));
+  const platforms = Object.values(nextObjects).filter((object) => object.visible && object.type === "platform");
+  let changed = false;
+  for (const object of Object.values(nextObjects)) {
+    if (!object.visible || object.type !== "sprite") continue;
+    changed = true;
+    const previousBottom = object.y - object.scale;
+    object.velocityY = Math.max(-80, object.velocityY - gravity * dt);
+    object.y += object.velocityY * dt;
+    object.grounded = false;
+    const currentBottom = object.y - object.scale;
+    let landingY = FLOOR_Y + object.scale;
+    for (const platform of platforms) {
+      const platformTop = platform.y + 0.5 * platform.scale;
+      const overlapsX = Math.abs(object.x - platform.x) <= (object.scale + 2 * platform.scale);
+      if (overlapsX && object.velocityY <= 0 && previousBottom >= platformTop && currentBottom <= platformTop) {
+        landingY = Math.max(landingY, platformTop + object.scale);
+      }
+    }
+    if (object.y <= landingY) {
+      object.y = landingY;
+      object.velocityY = 0;
+      object.grounded = true;
+    }
+    object.y = Math.max(FLOOR_Y + object.scale, Math.min(100, object.y));
+  }
+  if (!changed) return state;
+  return freezeState({ ...state, objects: nextObjects });
 }
