@@ -1,6 +1,6 @@
 import { gameCatalog } from "./platform/catalog.js";
 import { createEditorProject, addEditorScene, addSceneObject, updateSceneObject, addActionBlock, validateEditorProject } from "./platform/editor.js";
-import { createGameRuntime, dispatchGameEvent } from "./platform/runtime.js";
+import { createGameRuntime, dispatchGameEvent, stepGameRuntime } from "./platform/runtime.js";
 
 const $ = (selector) => document.querySelector(selector);
 const catalogRoot = $("#catalogGrid");
@@ -16,6 +16,8 @@ let hasSavedProject = false;
 let previewActive = false;
 let previewScore = 0;
 let previewRuntime = null;
+let previewFrameId = 0;
+let previewLastFrame = 0;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -121,7 +123,9 @@ function startPreview() {
   previewRuntime = createGameRuntime(project, activeSceneId);
   previewRuntime = dispatchGameEvent(previewRuntime, "onStart");
   previewScore = previewRuntime.score;
+  previewLastFrame = 0;
   renderPreview();
+  previewFrameId = requestAnimationFrame(previewTick);
 }
 function renderPreview() {
   const scene = currentScene();
@@ -130,14 +134,43 @@ function renderPreview() {
   const runtimeObjects = previewRuntime?.objects ?? Object.fromEntries(scene.objects.map((obj) => [obj.id, obj]));
   const visible = Object.values(runtimeObjects).filter((obj) => obj.visible);
   stage.classList.add("preview-mode");
-  stage.innerHTML = `<div class="preview-hud"><b>ПРЕДПРОСМОТР</b><span>Очки: <strong id="previewScore">${previewScore}</strong></span><button type="button" id="stopPreview">Остановить</button></div>` + visible.map((obj) => {
+  stage.innerHTML = `<div class="preview-hud"><b>ПРЕДПРОСМОТР · ФИЗИКА</b><span>Очки: <strong id="previewScore">${previewScore}</strong></span><button type="button" id="stopPreview">Остановить</button></div>` + visible.map((obj) => {
     const left = Math.max(2, Math.min(98, (obj.x + 10) * 5));
     const top = Math.max(8, Math.min(95, (10 - obj.y) * 5));
     const glyph = obj.type === "target" ? "◎" : obj.type === "platform" ? "▰" : obj.type === "spawn" ? "⌖" : obj.type === "text" ? "T" : "◇";
     return `<button type="button" class="preview-object preview-${escapeHtml(obj.type)}" data-preview-object="${escapeHtml(obj.id)}" style="left:${left}%;top:${top}%"><span>${glyph}</span><small>${escapeHtml(obj.name)}</small></button>`;
   }).join("") + (visible.length ? "" : '<p class="preview-empty">Добавь объекты в сцену, чтобы увидеть игру.</p>');
 }
-function stopPreview() { previewActive = false; previewRuntime = null; renderEditor(); }
+function previewTick(timestamp) {
+  if (!previewActive || !previewRuntime) return;
+  const delta = previewLastFrame ? (timestamp - previewLastFrame) / 1000 : 0;
+  previewLastFrame = timestamp;
+  const before = previewRuntime;
+  previewRuntime = stepGameRuntime(previewRuntime, delta);
+  const stage = editorRoot.querySelector(".scene-stage");
+  if (stage) {
+    const objects = Object.values(previewRuntime.objects);
+    const visibilityChanged = objects.some((obj) => Boolean(stage.querySelector('[data-preview-object="' + obj.id + '"]')) !== obj.visible);
+    if (visibilityChanged) renderPreview();
+    else {
+      for (const obj of objects) {
+        const node = stage.querySelector('[data-preview-object="' + obj.id + '"]');
+        if (!node) continue;
+        node.style.left = Math.max(2, Math.min(98, (obj.x + 10) * 5)) + "%";
+        node.style.top = Math.max(8, Math.min(95, (10 - obj.y) * 5)) + "%";
+      }
+    }
+    const score = stage.querySelector("#previewScore");
+    if (score && score.textContent !== String(previewRuntime.score)) score.textContent = String(previewRuntime.score);
+  }
+  previewFrameId = requestAnimationFrame(previewTick);
+}
+function stopPreview() {
+  previewActive = false;
+  if (previewFrameId) cancelAnimationFrame(previewFrameId);
+  previewFrameId = 0; previewRuntime = null; previewLastFrame = 0;
+  renderEditor();
+}
 
 function persistProject() {
   if (!project) return;
