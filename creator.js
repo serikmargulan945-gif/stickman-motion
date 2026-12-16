@@ -261,6 +261,7 @@ function addObject(type) {
   const id = type + "_" + count;
   try {
     project = addSceneObject(project, activeSceneId, { id, type, name: names[type], x: 0, y: count * 1.5, z: 0, scale: 1 });
+    persistProject();
     renderEditor(); notify("Объект добавлен.");
   } catch (error) { notify(error.message); }
 }
@@ -269,6 +270,7 @@ function addBlock(event, action, when, targetId) {
   const count = currentScene().blocks.length + 1;
   try {
     project = addActionBlock(project, activeSceneId, { id: "block_" + count, event, action, when, targetId: targetId || null, value: action === "addScore" ? 1 : 1 });
+    persistProject();
     renderEditor(); notify("Блок события добавлен.");
   } catch (error) { notify(error.message); }
 }
@@ -525,7 +527,7 @@ document.addEventListener("click", (event) => { if (event.target.closest("#addSc
   if (!project) return;
   const id = "scene_" + (project.scenes.length + 1);
   project = addEditorScene(project, { id, name: "Сцена " + (project.scenes.length + 1) });
-  activeSceneId = id; renderEditor(); notify("Новая сцена добавлена.");
+  activeSceneId = id; persistProject(); renderEditor(); notify("Новая сцена добавлена.");
 } });
 document.addEventListener("click", (event) => { if (event.target.closest("#renameProject")) {
   if (!project) return;
@@ -535,7 +537,7 @@ document.addEventListener("click", (event) => { if (event.target.closest("#renam
     id: project.game.id, title: title.trim().slice(0, 60), creator: project.game.creator, version: project.game.version,
   });
   project = Object.freeze({ ...project, game: manifest });
-  renderEditor(); notify("Название обновлено.");
+  persistProject(); renderEditor(); notify("Название обновлено.");
 } });
 $("#exportProject").addEventListener("click", () => {
   if (!project) return;
@@ -576,7 +578,7 @@ function finishObjectDrag(event) {
   const y = Math.max(-10, Math.min(10, 10 - top * 20));
   const id = dragState.id;
   dragState = null;
-  try { project = updateSceneObject(project, activeSceneId, id, { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) }); renderEditor(); notify("Положение объекта сохранено."); }
+  try { project = updateSceneObject(project, activeSceneId, id, { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) }); persistProject(); renderEditor(); notify("Положение объекта сохранено."); }
   catch (error) { renderEditor(); notify(error.message); }
 }
 editorRoot.addEventListener("pointerup", finishObjectDrag);
