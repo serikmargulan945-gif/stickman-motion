@@ -65,3 +65,17 @@ test("rejects malformed frames and resets edge state", () => {
   bridge.reset();
   assert.equal(bridge.ingest(raised(90)).length, 1);
 });
+
+
+test("uses only actions produced by the shared MotionSDK frame contract", () => {
+  const events = [];
+  const bridge = new MotionGameBridge({ onEvent: (event) => events.push(event), cooldownMs: 0 });
+  const base = frame(100);
+  const input = {
+    ...base,
+    actions: { ...base.actions, "lean.x": 0.8 },
+  };
+  assert.equal(bridge.ingest(input).length, 1);
+  assert.equal(events[0].action, "lean.x");
+  assert.equal(events[0].type, "onMotionAction");
+});
