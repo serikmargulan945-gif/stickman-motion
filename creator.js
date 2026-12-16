@@ -8,7 +8,8 @@ const toast = $("#toast");
 let project = null;
 let activeSceneId = null;
 let selectedTemplate = null;
-let toastTimer = 0;\nlet dragState = null;
+let toastTimer = 0;
+let dragState = null;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
