@@ -1,5 +1,5 @@
 import { gameCatalog } from "./platform/catalog.js";
-import { createEditorProject, addEditorScene, addSceneObject, updateSceneObject, addActionBlock, validateEditorProject } from "./platform/editor.js";
+import { createEditorProject, addEditorScene, addSceneObject, updateSceneObject, addActionBlock, updateEditorAvatar, validateEditorProject } from "./platform/editor.js";
 import { createGameRuntime, dispatchGameEvent, stepGameRuntime } from "./platform/runtime.js";
 import { MotionGameBridge } from "./platform/motion-bridge.js";
 import { MotionCamera } from "./platform/motion-camera.js";
@@ -230,9 +230,9 @@ function renderEditor() {
   const scene = currentScene();
   if (!scene) return;
   previewActive = false;
-  editorRoot.innerHTML = '<div class="editor-layout"><div class="workspace-card"><div class="scene-toolbar"><div><b id="sceneName">Главная сцена</b><div class="muted small">Редактирование сцены</div></div><div><select id="sceneSelector" aria-label="Выбор сцены"></select> <button id="addScene" class="outline">+ Сцена</button></div></div><div class="scene-stage"><div class="scene-placeholder"><b>Пространство сцены</b><span>Объекты и игровые элементы будут отображаться здесь.</span></div></div><div class="stats"><span class="stat">Сцен: <b id="sceneCount">1</b></span><span class="stat">Объектов: <b id="objectCount">0</b></span><span class="stat">Блоков: <b id="blockCount">0</b></span></div><div class="tool-section"><h3>Объекты сцены</h3><div id="sceneObjects" class="object-list"></div></div><div class="tool-section"><h3>Логика игры</h3><div id="sceneBlocks" class="block-list"></div></div></div><aside class="tool-card"><h3>Добавить объект</h3><p>Выбери элемент для текущей сцены.</p><div class="tool-buttons"><button data-add-object="target">◎ Цель</button><button data-add-object="platform">▰ Платформа</button><button data-add-object="spawn">⌖ Появление</button><button data-add-object="text">T Текст</button><button data-add-object="sprite">◇ Объект</button></div><div class="tool-section"><h3>Добавить событие</h3><p>Событие запускает простое игровое действие.</p><div class="tool-buttons"><button data-add-block="start-score">▶ Старт → очки</button><button data-add-block="tap-score">☝ Касание → очки</button><button data-add-block="reach-target">↗ Reach left</button><button data-add-block="hands-up">↑ Руки вверх</button><button data-add-block="move-target">→ Reach right</button></div></div><div class="tool-section"><button id="renameProject" class="outline">Переименовать игру</button><p id="exportStatus" class="export-line">Изменения сохраняются в этом браузере.</p></div></aside></div>';
+  editorRoot.innerHTML = '<div class="editor-layout"><div class="workspace-card"><div class="scene-toolbar"><div><b id="sceneName">Главная сцена</b><div class="muted small">Редактирование сцены</div></div><div><select id="sceneSelector" aria-label="Выбор сцены"></select> <button id="addScene" class="outline">+ Сцена</button></div></div><div class="scene-stage"><div class="scene-placeholder"><b>Пространство сцены</b><span>Объекты и игровые элементы будут отображаться здесь.</span></div></div><div class="stats"><span class="stat">Сцен: <b id="sceneCount">1</b></span><span class="stat">Объектов: <b id="objectCount">0</b></span><span class="stat">Блоков: <b id="blockCount">0</b></span></div><div class="tool-section"><h3>Объекты сцены</h3><div id="sceneObjects" class="object-list"></div></div><div class="tool-section"><h3>Логика игры</h3><div id="sceneBlocks" class="block-list"></div></div></div><aside class="tool-card"><section class="avatar-customizer"><div class="eyebrow">ПЕРСОНАЖ ПРОЕКТА</div><h3>Настрой аватара</h3><div class="avatar-preview-card"><div class="editor-avatar preset-${project.avatar?.preset || "hero"}" style="--avatar-color:${project.avatar?.color || "#35c9a5"};--avatar-accent:${project.avatar?.accent || "#e8edf2"}"><i class="avatar-head"></i><i class="avatar-body"></i><i class="avatar-arm arm-left"></i><i class="avatar-arm arm-right"></i><i class="avatar-leg leg-left"></i><i class="avatar-leg leg-right"></i></div><span>Твой персонаж</span></div><label class="avatar-label" for="avatarPreset">Тип персонажа</label><select id="avatarPreset"><option value="hero" ${(!project.avatar || project.avatar.preset === "hero") ? "selected" : ""}>Герой</option><option value="robot" ${project.avatar?.preset === "robot" ? "selected" : ""}>Робот</option><option value="runner" ${project.avatar?.preset === "runner" ? "selected" : ""}>Спортсмен</option></select><label class="avatar-label" for="avatarColor">Основной цвет</label><select id="avatarColor"><option value="#35c9a5" ${(project.avatar?.color || "#35c9a5") === "#35c9a5" ? "selected" : ""}>Мятный</option><option value="#5d8df5" ${project.avatar?.color === "#5d8df5" ? "selected" : ""}>Синий</option><option value="#e5a34b" ${project.avatar?.color === "#e5a34b" ? "selected" : ""}>Золотой</option><option value="#bd7ce8" ${project.avatar?.color === "#bd7ce8" ? "selected" : ""}>Фиолетовый</option><option value="#e87591" ${project.avatar?.color === "#e87591" ? "selected" : ""}>Розовый</option><option value="#e8edf2" ${project.avatar?.color === "#e8edf2" ? "selected" : ""}>Светлый</option></select><label class="avatar-label" for="avatarAccent">Цвет деталей</label><select id="avatarAccent"><option value="#e8edf2" ${(project.avatar?.accent || "#e8edf2") === "#e8edf2" ? "selected" : ""}>Светлый</option><option value="#35c9a5" ${project.avatar?.accent === "#35c9a5" ? "selected" : ""}>Мятный</option><option value="#5d8df5" ${project.avatar?.accent === "#5d8df5" ? "selected" : ""}>Синий</option><option value="#e5a34b" ${project.avatar?.accent === "#e5a34b" ? "selected" : ""}>Золотой</option><option value="#bd7ce8" ${project.avatar?.accent === "#bd7ce8" ? "selected" : ""}>Фиолетовый</option><option value="#e87591" ${project.avatar?.accent === "#e87591" ? "selected" : ""}>Розовый</option></select><p class="avatar-save-note">Настройки сохраняются вместе с проектом.</p></section><div class="tool-section"><h3>Добавить объект</h3><p>Выбери элемент для текущей сцены.</p><div class="tool-buttons"><button data-add-object="target">◎ Цель</button><button data-add-object="platform">▰ Платформа</button><button data-add-object="spawn">⌖ Появление</button><button data-add-object="text">T Текст</button><button data-add-object="sprite">◇ Объект</button></div><div class="tool-section"><h3>Добавить событие</h3><p>Событие запускает простое игровое действие.</p><div class="tool-buttons"><button data-add-block="start-score">▶ Старт → очки</button><button data-add-block="tap-score">☝ Касание → очки</button><button data-add-block="reach-target">↗ Reach left</button><button data-add-block="hands-up">↑ Руки вверх</button><button data-add-block="move-target">→ Reach right</button></div></div><div class="tool-section"><button id="renameProject" class="outline">Переименовать игру</button><p id="exportStatus" class="export-line">Изменения сохраняются в этом браузере.</p></div></aside></div>';
   const stage = $(".scene-stage");
-  stage.innerHTML = '<div class="stage-hint">ПЕРЕТАСКИВАЙ ОБЪЕКТЫ ПАЛЬЦЕМ ИЛИ МЫШЬЮ</div>' + scene.objects.filter((obj) => obj.visible).map((obj) => {
+  stage.innerHTML = '<div class="stage-hint">ПЕРЕТАСКИВАЙ ОБЪЕКТЫ ПАЛЬЦЕМ ИЛИ МЫШЬЮ</div>' + renderAvatarFigure(project.avatar) + scene.objects.filter((obj) => obj.visible).map((obj) => {
     const left = Math.max(2, Math.min(98, (obj.x + 10) * 5));
     const top = Math.max(5, Math.min(95, (10 - obj.y) * 5));
     const glyph = obj.type === "target" ? "◎" : obj.type === "platform" ? "▰" : obj.type === "spawn" ? "⌖" : obj.type === "text" ? "T" : "◇";
@@ -254,7 +254,34 @@ function renderEditor() {
   $("#exportStatus").textContent = "Изменения сохраняются в этом браузере.";
   persistProject();
 }
-function addObject(type) {
+
+function renderAvatarFigure(avatar = {}) {
+  const preset = ["hero", "robot", "runner"].includes(avatar.preset) ? avatar.preset : "hero";
+  const color = /^#[0-9a-f]{6}$/i.test(avatar.color || "") ? avatar.color : "#35c9a5";
+  const accent = /^#[0-9a-f]{6}$/i.test(avatar.accent || "") ? avatar.accent : "#e8edf2";
+  return '<div class="editor-avatar-stage" aria-label="Персонаж на сцене"><div class="editor-avatar preset-' + preset + '" style="--avatar-color:' + color + ';--avatar-accent:' + accent + '"><i class="avatar-head"></i><i class="avatar-body"></i><i class="avatar-arm arm-left"></i><i class="avatar-arm arm-right"></i><i class="avatar-leg leg-left"></i><i class="avatar-leg leg-right"></i></div><small>АВАТАР</small></div>';
+}
+function saveAvatarSettings() {
+  if (!project) return;
+  try {
+    project = updateEditorAvatar(project, {
+      preset: $("#avatarPreset")?.value,
+      color: $("#avatarColor")?.value,
+      accent: $("#avatarAccent")?.value,
+    });
+    persistProject();
+    const stageAvatar = editorRoot.querySelector(".editor-avatar-stage");
+    if (stageAvatar) stageAvatar.outerHTML = renderAvatarFigure(project.avatar);
+    const cardAvatar = editorRoot.querySelector(".avatar-preview-card .editor-avatar");
+    if (cardAvatar) {
+      cardAvatar.className = "editor-avatar preset-" + project.avatar.preset;
+      cardAvatar.style.setProperty("--avatar-color", project.avatar.color);
+      cardAvatar.style.setProperty("--avatar-accent", project.avatar.accent);
+    }
+    notify("Внешний вид персонажа сохранён.");
+  } catch (error) { notify(error.message); }
+}
+\nfunction addObject(type) {
   if (!project || !currentScene()) return;
   const count = currentScene().objects.length + 1;
   const names = { target: "Цель " + count, platform: "Платформа " + count, spawn: "Точка появления " + count, text: "Текст " + count, sprite: "Объект " + count };
@@ -522,7 +549,10 @@ document.addEventListener("click", (event) => {
 $("#catalogSearch").addEventListener("input", (event) => renderCatalog(event.target.value, activeCategory));
 document.querySelector("#openProfile")?.addEventListener("click", openLocalProfile);
 updateProfileButton();
-document.addEventListener("change", (event) => { if (event.target.id === "sceneSelector") { activeSceneId = event.target.value; renderEditor(); } });
+document.addEventListener("change", (event) => {
+  if (event.target.id === "sceneSelector") { activeSceneId = event.target.value; renderEditor(); return; }
+  if (["avatarPreset", "avatarColor", "avatarAccent"].includes(event.target.id)) saveAvatarSettings();
+});
 document.addEventListener("click", (event) => { if (event.target.closest("#addScene")) {
   if (!project) return;
   const id = "scene_" + (project.scenes.length + 1);
