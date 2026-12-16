@@ -15,7 +15,7 @@ export class MotionCamera {
     this.onFrame = null;
     this.lastVideoTime = -1;
     this.busy = false;
-    this.profile = "standing";
+    this.profile = "seated";
   }
 
   setProfile(profile) {
@@ -39,14 +39,23 @@ export class MotionCamera {
     await video.play();
     try {
       const vision = await FilesetResolver.forVisionTasks(WASM_URL);
-      this.landmarker = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
+      const options = {
         runningMode: "VIDEO",
         numPoses: 1,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
-      });
+      };
+      try {
+        this.landmarker = await PoseLandmarker.createFromOptions(vision, {
+          ...options, baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+        });
+      } catch (gpuError) {
+        console.warn("Motion camera GPU delegate unavailable; switching to CPU:", gpuError);
+        this.landmarker = await PoseLandmarker.createFromOptions(vision, {
+          ...options, baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
+        });
+      }
     } catch (error) {
       this.stop();
       throw error;
