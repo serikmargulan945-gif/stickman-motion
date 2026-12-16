@@ -58,11 +58,55 @@ function showView(name) {
   document.querySelectorAll("[data-nav]").forEach((node) => node.classList.toggle("active", node.dataset.nav === name));
 }
 let activeCategory = "all";
+const FAVORITES_STORAGE_KEY = "game-hub-favorites";
+const PROFILE_STORAGE_KEY = "game-hub-local-profile";
+function readStoredJson(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
+let favorites = readStoredJson(FAVORITES_STORAGE_KEY, []);
+let localProfile = readStoredJson(PROFILE_STORAGE_KEY, { nickname: "Игрок" });
+if (!Array.isArray(favorites)) favorites = [];
+if (!localProfile || typeof localProfile.nickname !== "string") localProfile = { nickname: "Игрок" };
+function isFavorite(id) { return favorites.includes(id); }
+function favoriteButton(item) {
+  const active = isFavorite(item.id);
+  return '<button type="button" class="favorite-toggle' + (active ? ' is-favorite' : '') + '" data-favorite-template="' + escapeHtml(item.id) + '" aria-label="' + (active ? 'Убрать из избранного' : 'Добавить в избранное') + '" aria-pressed="' + active + '">' + (active ? '♥' : '♡') + '</button>';
+}
+function toggleFavorite(id) {
+  if (!gameCatalog.get(id)) return;
+  favorites = isFavorite(id) ? favorites.filter((value) => value !== id) : [...favorites, id];
+  try { localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorites)); } catch { notify("Не удалось сохранить избранное на этом устройстве."); }
+  renderCatalog($("#catalogSearch").value, activeCategory);
+  notify(isFavorite(id) ? "Добавлено в избранное." : "Удалено из избранного.");
+}
+function openLocalProfile() {
+  let dialog = document.querySelector("#localProfileDialog");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "localProfileDialog";
+    dialog.className = "game-details-dialog profile-dialog";
+    dialog.innerHTML = '<div class="details-content"><div class="eyebrow">ПРОФИЛЬ УСТРОЙСТВА</div><h2>Твой профиль</h2><p>Это локальный профиль для этой версии платформы. Он пока не является онлайн-аккаунтом.</p><label class="profile-label" for="profileNickname">Имя игрока</label><input id="profileNickname" maxlength="24" autocomplete="nickname" placeholder="Например, Player"><div class="details-actions"><button type="button" class="outline" data-profile-close>Отмена</button><button type="button" class="primary" data-profile-save>Сохранить</button></div></div>';
+    document.body.appendChild(dialog);
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog || event.target.closest("[data-profile-close]")) dialog.close();
+      if (event.target.closest("[data-profile-save]")) {
+        const nickname = dialog.querySelector("#profileNickname").value.trim().slice(0, 24);
+        localProfile = { nickname: nickname || "Игрок" };
+        try { localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(localProfile)); } catch {}
+        dialog.close(); updateProfileButton(); notify("Локальный профиль сохранён.");
+      }
+    });
+  }
+  dialog.querySelector("#profileNickname").value = localProfile.nickname;
+  if (typeof dialog.showModal === "function") dialog.showModal(); else dialog.setAttribute("open", "");
+}
+function updateProfileButton() {
+  const button = document.querySelector("#openProfile");
+  if (button) button.textContent = localProfile.nickname;
+}
 function renderShelfCard(item) {
   const glyph = item.category === "motion" ? "✦" : item.category === "adventure" ? "◆" : "↗";
   return `
     <article class="shelf-card">
-      <div class="shelf-art ${escapeHtml(item.category)}"><span>${glyph}</span></div>
+      <div class="shelf-art ${escapeHtml(item.category)}"><span>${glyph}</span>${favoriteButton(item)}</div>
       <div class="shelf-card-info">
         <b>${escapeHtml(item.title)}</b>
         <small>${item.category === "motion" ? "Управление движением" : item.category === "adventure" ? "Приключение" : "Аркада"}</small>
@@ -76,10 +120,12 @@ function renderShelfCard(item) {
 function renderCatalog(query = "", category = activeCategory) {
   activeCategory = category;
   const allTemplates = gameCatalog.list();
-  const templates = gameCatalog.list({ query, category: category === "all" ? undefined : category });
+  const templates = (category === "favorites" ? allTemplates.filter((item) => favorites.includes(item.id)) : gameCatalog.list({ query, category: category === "all" ? undefined : category })).filter((item) => !query.trim() || (item.title + " " + item.description).toLocaleLowerCase("ru").includes(query.toLocaleLowerCase("ru")));
   const showShelves = !query.trim() && category === "all";
+  const favoriteGames = allTemplates.filter((item) => favorites.includes(item.id));
   const motionGames = allTemplates.filter((item) => item.category === "motion");
   const nonMotionGames = allTemplates.filter((item) => item.category !== "motion");
+  const favoriteShelf = showShelves && favoriteGames.length ? `<section class="game-shelf" aria-label="Избранное"><div class="shelf-heading"><div><span class="eyebrow">ТВОЯ КОЛЛЕКЦИЯ</span><h3>Избранное</h3><p>Игры, которые ты сохранил на этом устройстве.</p></div><span class="shelf-count">${favoriteGames.length} игр</span></div><div class="shelf-track">${favoriteGames.map(renderShelfCard).join("")}</div></section>` : "";
   const shelves = showShelves ? `
     <section class="game-shelf" aria-label="Подборка для знакомства">
       <div class="shelf-heading"><div><span class="eyebrow">НАЧНИ ОТСЮДА</span><h3>Подборка для знакомства</h3><p>Небольшие демо, с которых удобно начать.</p></div><span class="shelf-count">${allTemplates.length} демо</span></div>
@@ -99,7 +145,7 @@ function renderCatalog(query = "", category = activeCategory) {
     const categoryName = item.category === "motion" ? "Движение" : item.category === "adventure" ? "Приключение" : "Аркада";
     return `
     <article class="template-card">
-      <div class="template-art ${escapeHtml(item.category)}"><span>${glyph}</span></div>
+      <div class="template-art ${escapeHtml(item.category)}"><span>${glyph}</span>${favoriteButton(item)}</div>
       <div class="template-info"><div class="chips"><span>${categoryName}</span><span>Демо</span></div>
         <h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p>
         <small>Управление: ${item.supportedInputs.map(escapeHtml).join(" · ")}</small>
@@ -108,7 +154,7 @@ function renderCatalog(query = "", category = activeCategory) {
       </div>
     </article>`;
   }).join("") : '<p class="empty">Игры по этому запросу не найдены.</p>';
-  catalogRoot.innerHTML = shelves + '<div class="catalog-all-heading"><div><span class="eyebrow">ВСЯ КОЛЛЕКЦИЯ</span><h3>Все демо-игры</h3></div><span class="shelf-count">' + templates.length + ' найдено</span></div>' + continueButton + '<div class="catalog-grid">' + grid + '</div>';
+  catalogRoot.innerHTML = favoriteShelf + shelves + '<div class="catalog-all-heading"><div><span class="eyebrow">ВСЯ КОЛЛЕКЦИЯ</span><h3>Все демо-игры</h3></div><span class="shelf-count">' + templates.length + ' найдено</span></div>' + continueButton + '<div class="catalog-grid">' + grid + '</div>';
   document.querySelectorAll("[data-category]").forEach((button) => button.classList.toggle("active", button.dataset.category === activeCategory));
 }
 
@@ -372,6 +418,8 @@ function restoreProject() {
 catalogRoot.addEventListener("click", (event) => {
   const resume = event.target.closest("[data-continue-project]");
   if (resume && restoreProject()) { showView("editor"); renderEditor(); notify("Последний проект восстановлен."); return; }
+  const favoriteButtonNode = event.target.closest("[data-favorite-template]");
+  if (favoriteButtonNode) { toggleFavorite(favoriteButtonNode.dataset.favoriteTemplate); return; }
   const detailsButton = event.target.closest("[data-details-template]");
   if (detailsButton) { showTemplateDetails(detailsButton.dataset.detailsTemplate); return; }
   const playButton = event.target.closest("[data-play-template]");
@@ -427,6 +475,8 @@ document.addEventListener("click", (event) => {
   }
 });
 $("#catalogSearch").addEventListener("input", (event) => renderCatalog(event.target.value, activeCategory));
+document.querySelector("#openProfile")?.addEventListener("click", openLocalProfile);
+updateProfileButton();
 document.addEventListener("change", (event) => { if (event.target.id === "sceneSelector") { activeSceneId = event.target.value; renderEditor(); } });
 document.addEventListener("click", (event) => { if (event.target.closest("#addScene")) {
   if (!project) return;
