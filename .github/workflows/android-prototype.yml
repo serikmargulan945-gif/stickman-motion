@@ -17,6 +17,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Package web platform into Android assets
+        run: |
+          mkdir -p android-prototype/app/src/main/assets/platform
+          cp index.html creator.html creator.js creator.css sw.js manifest.webmanifest icon.svg android-prototype/app/src/main/assets/
+          cp -R platform/. android-prototype/app/src/main/assets/platform/
+
       - name: Check browser JavaScript module syntax
         run: |
           python3 - <<'PY'
@@ -70,6 +76,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: instanthmr-camera-test-debug
+          name: stickman-motion-platform-debug
           path: android-prototype/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
