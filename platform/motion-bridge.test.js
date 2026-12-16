@@ -9,7 +9,7 @@ function frame(timestamp, overrides = {}) {
   return {
     source: "motion", profile: "seated", timestamp, confidence,
     actions: { "reach.left": 0, "reach.right": 0, "lean.x": 0, "lean.y": 0, "head.pitch": 0 },
-    gestures: { "hands.up": false, "hands.together": false, "torso.visible": true },
+    gestures: { "hands.up": false, "hands.together": false, "torso.visible": false },
     ...overrides,
   };
 }
