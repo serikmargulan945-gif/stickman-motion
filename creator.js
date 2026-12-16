@@ -58,11 +58,43 @@ function showView(name) {
   document.querySelectorAll("[data-nav]").forEach((node) => node.classList.toggle("active", node.dataset.nav === name));
 }
 let activeCategory = "all";
+function renderShelfCard(item) {
+  const glyph = item.category === "motion" ? "✦" : item.category === "adventure" ? "◆" : "↗";
+  return `
+    <article class="shelf-card">
+      <div class="shelf-art ${escapeHtml(item.category)}"><span>${glyph}</span></div>
+      <div class="shelf-card-info">
+        <b>${escapeHtml(item.title)}</b>
+        <small>${item.category === "motion" ? "Управление движением" : item.category === "adventure" ? "Приключение" : "Аркада"}</small>
+        <div class="shelf-card-actions">
+          <button class="primary" data-play-template="${escapeHtml(item.id)}">Играть</button>
+          <button class="outline" data-details-template="${escapeHtml(item.id)}" aria-label="Подробнее: ${escapeHtml(item.title)}">ⓘ</button>
+        </div>
+      </div>
+    </article>`;
+}
 function renderCatalog(query = "", category = activeCategory) {
   activeCategory = category;
+  const allTemplates = gameCatalog.list();
   const templates = gameCatalog.list({ query, category: category === "all" ? undefined : category });
+  const showShelves = !query.trim() && category === "all";
+  const motionGames = allTemplates.filter((item) => item.category === "motion");
+  const nonMotionGames = allTemplates.filter((item) => item.category !== "motion");
+  const shelves = showShelves ? `
+    <section class="game-shelf" aria-label="Подборка для знакомства">
+      <div class="shelf-heading"><div><span class="eyebrow">НАЧНИ ОТСЮДА</span><h3>Подборка для знакомства</h3><p>Небольшие демо, с которых удобно начать.</p></div><span class="shelf-count">${allTemplates.length} демо</span></div>
+      <div class="shelf-track">${allTemplates.slice(0, 4).map(renderShelfCard).join("")}</div>
+    </section>
+    <section class="game-shelf" aria-label="Игры с управлением движением">
+      <div class="shelf-heading"><div><span class="eyebrow">ОСОБЕННОСТЬ ПЛАТФОРМЫ</span><h3>Игры с управлением движением</h3><p>Попробуй взаимодействовать с игрой через камеру.</p></div><span class="shelf-count">${motionGames.length} демо</span></div>
+      <div class="shelf-track">${motionGames.length ? motionGames.map(renderShelfCard).join("") : '<p class="empty">Пока нет демо в этой подборке.</p>'}</div>
+    </section>
+    <section class="game-shelf" aria-label="Игры без камеры">
+      <div class="shelf-heading"><div><span class="eyebrow">ИГРАЙ ПО-СВОЕМУ</span><h3>Игры без камеры</h3><p>Шаблоны для сенсорного экрана, клавиатуры и геймпада.</p></div><span class="shelf-count">${nonMotionGames.length} демо</span></div>
+      <div class="shelf-track">${nonMotionGames.length ? nonMotionGames.map(renderShelfCard).join("") : '<p class="empty">Пока нет демо в этой подборке.</p>'}</div>
+    </section>` : "";
   const continueButton = hasSavedProject ? '<button class="outline continue-project" data-continue-project>Продолжить последний проект ↗</button>' : "";
-  catalogRoot.innerHTML = continueButton + (templates.length ? templates.map((item) => {
+  const grid = templates.length ? templates.map((item) => {
     const glyph = item.category === "motion" ? "✦" : item.category === "adventure" ? "◆" : "↗";
     const categoryName = item.category === "motion" ? "Движение" : item.category === "adventure" ? "Приключение" : "Аркада";
     return `
@@ -75,7 +107,8 @@ function renderCatalog(query = "", category = activeCategory) {
         <div class="template-actions"><button class="outline" data-details-template="${escapeHtml(item.id)}">Подробнее</button><button class="primary" data-play-template="${escapeHtml(item.id)}">▶ Играть</button><button class="outline" data-create-template="${escapeHtml(item.id)}">Создать на основе</button></div>
       </div>
     </article>`;
-  }).join("") : '<p class="empty">Игры по этому запросу не найдены.</p>');
+  }).join("") : '<p class="empty">Игры по этому запросу не найдены.</p>';
+  catalogRoot.innerHTML = shelves + '<div class="catalog-all-heading"><div><span class="eyebrow">ВСЯ КОЛЛЕКЦИЯ</span><h3>Все демо-игры</h3></div><span class="shelf-count">' + templates.length + ' найдено</span></div>' + continueButton + '<div class="catalog-grid">' + grid + '</div>';
   document.querySelectorAll("[data-category]").forEach((button) => button.classList.toggle("active", button.dataset.category === activeCategory));
 }
 
