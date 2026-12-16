@@ -159,7 +159,7 @@ function renderPreview() {
   const runtimeObjects = previewRuntime?.objects ?? Object.fromEntries(scene.objects.map((obj) => [obj.id, obj]));
   const visible = Object.values(runtimeObjects).filter((obj) => obj.visible);
   stage.classList.add("preview-mode");
-  stage.innerHTML = `<div class="preview-hud"><b>ПРЕДПРОСМОТР · ФИЗИКА</b><span id="motionInputStatus">ДВИЖЕНИЕ: ОЖИДАНИЕ КАМЕРЫ</span><span>Очки: <strong id="previewScore">${previewScore}</strong></span><button type="button" id="toggleMotionCamera">Включить камеру</button><button type="button" id="stopPreview">Остановить</button></div>` + visible.map((obj) => {
+  stage.innerHTML = `<div class="preview-hud"><b>ПРЕДПРОСМОТР · ФИЗИКА</b><span id="motionInputStatus">ДВИЖЕНИЕ: ОЖИДАНИЕ КАМЕРЫ</span><span>Очки: <strong id="previewScore">${previewScore}</strong></span><button type="button" id="toggleMotionProfile">Режим: стоя</button><button type="button" id="toggleMotionCamera">Включить камеру</button><button type="button" id="stopPreview">Остановить</button></div>` + visible.map((obj) => {
     const left = Math.max(2, Math.min(98, (obj.x + 10) * 5));
     const top = Math.max(8, Math.min(95, (10 - obj.y) * 5));
     const glyph = obj.type === "target" ? "◎" : obj.type === "platform" ? "▰" : obj.type === "spawn" ? "⌖" : obj.type === "text" ? "T" : "◇";
@@ -184,6 +184,8 @@ function ensureMotionVideo(stage) {
   stage.appendChild(motionVideoElement);
   const cameraButton = stage.querySelector("#toggleMotionCamera");
   if (cameraButton) cameraButton.textContent = motionCamera.running ? "Отключить камеру" : "Включить камеру";
+  const profileButton = stage.querySelector("#toggleMotionProfile");
+  if (profileButton) profileButton.textContent = motionCamera.profile === "seated" ? "Режим: сидя" : "Режим: стоя";
 }
 async function toggleMotionCamera() {
   const button = editorRoot.querySelector("#toggleMotionCamera");
@@ -286,6 +288,14 @@ catalogRoot.addEventListener("click", (event) => {
 });
 document.addEventListener("click", (event) => {
   if (event.target.closest("#playPreview")) { startPreview(); return; }
+  if (event.target.closest("#toggleMotionProfile")) {
+    const nextProfile = motionCamera.setProfile(motionCamera.profile === "standing" ? "seated" : "standing");
+    motionProfile = nextProfile === "seated" ? "сидя" : "стоя";
+    const profileButton = editorRoot.querySelector("#toggleMotionProfile");
+    if (profileButton) profileButton.textContent = nextProfile === "seated" ? "Режим: сидя" : "Режим: стоя";
+    notify(nextProfile === "seated" ? "Включён режим управления сидя." : "Включён режим управления стоя.");
+    return;
+  }
   if (event.target.closest("#toggleMotionCamera")) { toggleMotionCamera(); return; }
   if (event.target.closest("#stopPreview")) { stopPreview(); return; }
   const previewObject = event.target.closest("[data-preview-object]");
