@@ -381,7 +381,7 @@ function updatePlayerMovement(pose,now){
 }
 function startGame(){
  gameActive=true;gamePaused=false;lastArmUpdateAt=0;lastCombatFrameAt=0;lastMoveAt=0;
- playerLeanX=0;playerLeanZ=0;playerSquat=0;
+ playerLeanX=0;playerLeanZ=0;playerSquat=0;baseHipY=null;
  const portrait=window.innerHeight>=window.innerWidth;camera.position.set(0,1.72,portrait?4.8:6.5);camera.lookAt(0,1.52,0);
  avatarRoot.visible=true;avatarRoot.position.set(0,0,0);
  fpGroup.visible=false;
@@ -392,7 +392,7 @@ function startGame(){
  document.querySelector('#mainMenu').style.display='none';
  document.querySelector('#calibrationScreen').style.display='none';
  pauseMenu.style.display='none';gameHud.style.display='flex';
- document.querySelector('#menuStatus').textContent='Режим проверки захвата движений';
+ document.querySelector('#menuStatus').textContent='Режим сидя · наклон корпуса управляет движением';
 }
 document.querySelectorAll('#mainMenu [data-mode]').forEach(btn=>btn.addEventListener('click',()=>{const mode=btn.dataset.mode;if(mode==='offline'){startGame();return;}const labels={online:'Мультиплеер появится в следующей версии.',character:'Выбор персонажа пока разрабатывается.',settings:'Настройки пока разрабатываются.'};document.querySelector('#menuStatus').textContent=labels[mode]||'Скоро будет доступно.';}));
 document.querySelector('#resumeGame').addEventListener('click',closePause);
