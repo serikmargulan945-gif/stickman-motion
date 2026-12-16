@@ -1,5 +1,5 @@
 import { gameCatalog } from "./platform/catalog.js";
-import { createEditorProject, addEditorScene, addSceneObject, addActionBlock, validateEditorProject } from "./platform/editor.js";
+import { createEditorProject, addEditorScene, addSceneObject, updateSceneObject, addActionBlock, validateEditorProject } from "./platform/editor.js";
 
 const $ = (selector) => document.querySelector(selector);
 const catalogRoot = $("#catalogGrid");
@@ -8,7 +8,7 @@ const toast = $("#toast");
 let project = null;
 let activeSceneId = null;
 let selectedTemplate = null;
-let toastTimer = 0;
+let toastTimer = 0;\nlet dragState = null;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -63,6 +63,13 @@ function renderEditor() {
   const scene = currentScene();
   if (!scene) return;
   editorRoot.innerHTML = '<div class="editor-layout"><div class="workspace-card"><div class="scene-toolbar"><div><b id="sceneName">Главная сцена</b><div class="muted small">Редактирование сцены</div></div><div><select id="sceneSelector" aria-label="Выбор сцены"></select> <button id="addScene" class="outline">+ Сцена</button></div></div><div class="scene-stage"><div class="scene-placeholder"><b>Пространство сцены</b><span>Объекты и игровые элементы будут отображаться здесь.</span></div></div><div class="stats"><span class="stat">Сцен: <b id="sceneCount">1</b></span><span class="stat">Объектов: <b id="objectCount">0</b></span><span class="stat">Блоков: <b id="blockCount">0</b></span></div><div class="tool-section"><h3>Объекты сцены</h3><div id="sceneObjects" class="object-list"></div></div><div class="tool-section"><h3>Логика игры</h3><div id="sceneBlocks" class="block-list"></div></div></div><aside class="tool-card"><h3>Добавить объект</h3><p>Выбери элемент для текущей сцены.</p><div class="tool-buttons"><button data-add-object="target">◎ Цель</button><button data-add-object="platform">▰ Платформа</button><button data-add-object="spawn">⌖ Появление</button><button data-add-object="text">T Текст</button><button data-add-object="sprite">◇ Объект</button></div><div class="tool-section"><h3>Добавить событие</h3><p>Событие запускает простое игровое действие.</p><div class="tool-buttons"><button data-add-block="start-score">▶ Старт → очки</button><button data-add-block="tap-score">☝ Касание → очки</button><button data-add-block="reach-target">↗ Reach left</button><button data-add-block="hands-up">↑ Руки вверх</button><button data-add-block="move-target">→ Reach right</button></div></div><div class="tool-section"><button id="renameProject" class="outline">Переименовать игру</button><p id="exportStatus" class="export-line">Изменения сохраняются в этом браузере.</p></div></aside></div>';
+  const stage = $(".scene-stage");
+  stage.innerHTML = '<div class="stage-hint">ПЕРЕТАСКИВАЙ ОБЪЕКТЫ ПАЛЬЦЕМ ИЛИ МЫШЬЮ</div>' + scene.objects.filter((obj) => obj.visible).map((obj) => {
+    const left = Math.max(2, Math.min(98, (obj.x + 10) * 5));
+    const top = Math.max(5, Math.min(95, (10 - obj.y) * 5));
+    const glyph = obj.type === "target" ? "◎" : obj.type === "platform" ? "▰" : obj.type === "spawn" ? "⌖" : obj.type === "text" ? "T" : "◇";
+    return '<button type="button" class="scene-object object-' + escapeHtml(obj.type) + '" data-scene-object="' + escapeHtml(obj.id) + '" style="left:' + left + '%;top:' + top + '%;--object-scale:' + obj.scale + '" aria-label="' + escapeHtml(obj.name) + '"><span>' + glyph + '</span><small>' + escapeHtml(obj.name) + '</small></button>';
+  }).join("");
   $("#projectTitle").textContent = project.game.title;
   $("#projectMeta").textContent = project.game.supportedInputs.join(" · ") + " · " + project.game.id;
   $("#sceneName").textContent = scene.name;
@@ -153,6 +160,37 @@ $("#exportProject").addEventListener("click", () => {
     notify("Проект экспортирован в JSON.");
   } catch (error) { notify("Не удалось проверить проект: " + error.message); }
 });
+editorRoot.addEventListener("pointerdown", (event) => {
+  const object = event.target.closest("[data-scene-object]");
+  if (!object || !currentScene()) return;
+  event.preventDefault();
+  const stage = object.closest(".scene-stage");
+  dragState = { id: object.dataset.sceneObject, stage, object, pointerId: event.pointerId };
+  object.classList.add("dragging");
+  object.setPointerCapture?.(event.pointerId);
+});
+editorRoot.addEventListener("pointermove", (event) => {
+  if (!dragState || event.pointerId !== dragState.pointerId) return;
+  const rect = dragState.stage.getBoundingClientRect();
+  const x = Math.max(2, Math.min(98, (event.clientX - rect.left) / rect.width * 100));
+  const y = Math.max(5, Math.min(95, (event.clientY - rect.top) / rect.height * 100));
+  dragState.object.style.left = x + "%";
+  dragState.object.style.top = y + "%";
+});
+function finishObjectDrag(event) {
+  if (!dragState || (event && event.pointerId !== dragState.pointerId)) return;
+  const rect = dragState.stage.getBoundingClientRect();
+  const left = parseFloat(dragState.object.style.left) / 100;
+  const top = parseFloat(dragState.object.style.top) / 100;
+  const x = Math.max(-10, Math.min(10, left * 20 - 10));
+  const y = Math.max(-10, Math.min(10, 10 - top * 20));
+  const id = dragState.id;
+  dragState = null;
+  try { project = updateSceneObject(project, activeSceneId, id, { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) }); renderEditor(); notify("Положение объекта сохранено."); }
+  catch (error) { renderEditor(); notify(error.message); }
+}
+editorRoot.addEventListener("pointerup", finishObjectDrag);
+editorRoot.addEventListener("pointercancel", finishObjectDrag);
 $("#backHome").addEventListener("click", () => { window.location.href = "./index.html"; });
 renderCatalog();
 renderEditor();
