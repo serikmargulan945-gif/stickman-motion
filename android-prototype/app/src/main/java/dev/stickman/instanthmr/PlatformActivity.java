@@ -8,7 +8,6 @@ import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
@@ -21,9 +20,17 @@ import androidx.webkit.WebViewClientCompat;
 public final class PlatformActivity extends ComponentActivity {
     private WebView webView;
     private WebViewAssetLoader assetLoader;
+    private PermissionRequest pendingCameraRequest;
     private final ActivityResultLauncher<String> cameraPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
-                createPlatformView();
+                PermissionRequest request = pendingCameraRequest;
+                pendingCameraRequest = null;
+                if (request == null) return;
+                if (granted && !isFinishing()) {
+                    request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    request.deny();
+                }
             });
 
     @Override
@@ -32,13 +39,7 @@ public final class PlatformActivity extends ComponentActivity {
         assetLoader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
-
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-                == PackageManager.PERMISSION_GRANTED) {
-            createPlatformView();
-        } else {
-            cameraPermission.launch(Manifest.permission.CAMERA);
-        }
+        createPlatformView();
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
@@ -72,27 +73,47 @@ public final class PlatformActivity extends ComponentActivity {
             @Override
             public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
-                    if (ContextCompat.checkSelfPermission(PlatformActivity.this,
-                            Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                        for (String resource : request.getResources()) {
-                            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
-                                request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-                                return;
-                            }
+                    boolean requestsCamera = false;
+                    for (String resource : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
+                            requestsCamera = true;
+                            break;
                         }
                     }
-                    request.deny();
+                    if (!requestsCamera) {
+                        request.deny();
+                        return;
+                    }
+                    if (ContextCompat.checkSelfPermission(PlatformActivity.this,
+                            Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    } else if (pendingCameraRequest == null) {
+                        pendingCameraRequest = request;
+                        cameraPermission.launch(Manifest.permission.CAMERA);
+                    } else {
+                        request.deny();
+                    }
                 });
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingCameraRequest == request) pendingCameraRequest = null;
             }
         });
 
         setContentView(webView, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+        // The platform opens on the game catalog. Camera permission is requested by a game only when needed.
+        webView.loadUrl("https://appassets.androidplatform.net/assets/creator.html");
     }
 
     @Override
     protected void onDestroy() {
+        if (pendingCameraRequest != null) {
+            pendingCameraRequest.deny();
+            pendingCameraRequest = null;
+        }
         if (webView != null) {
             webView.stopLoading();
             webView.loadUrl("about:blank");
