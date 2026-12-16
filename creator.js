@@ -1,5 +1,6 @@
 import { gameCatalog } from "./platform/catalog.js";
 import { createEditorProject, addEditorScene, addSceneObject, updateSceneObject, addActionBlock, validateEditorProject } from "./platform/editor.js";
+import { createGameRuntime, dispatchGameEvent } from "./platform/runtime.js";
 
 const $ = (selector) => document.querySelector(selector);
 const catalogRoot = $("#catalogGrid");
@@ -14,6 +15,7 @@ const PROJECT_STORAGE_KEY = "stickman-creator-project";
 let hasSavedProject = false;
 let previewActive = false;
 let previewScore = 0;
+let previewRuntime = null;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -116,14 +118,17 @@ function addBlock(event, action, when, targetId) {
 function startPreview() {
   if (!project || !currentScene()) { notify("Сначала создай проект."); return; }
   previewActive = true;
-  previewScore = 0;
+  previewRuntime = createGameRuntime(project, activeSceneId);
+  previewRuntime = dispatchGameEvent(previewRuntime, "onStart");
+  previewScore = previewRuntime.score;
   renderPreview();
 }
 function renderPreview() {
   const scene = currentScene();
   const stage = editorRoot.querySelector(".scene-stage");
   if (!scene || !stage) return;
-  const visible = scene.objects.filter((obj) => obj.visible);
+  const runtimeObjects = previewRuntime?.objects ?? Object.fromEntries(scene.objects.map((obj) => [obj.id, obj]));
+  const visible = Object.values(runtimeObjects).filter((obj) => obj.visible);
   stage.classList.add("preview-mode");
   stage.innerHTML = `<div class="preview-hud"><b>ПРЕДПРОСМОТР</b><span>Очки: <strong id="previewScore">${previewScore}</strong></span><button type="button" id="stopPreview">Остановить</button></div>` + visible.map((obj) => {
     const left = Math.max(2, Math.min(98, (obj.x + 10) * 5));
@@ -132,7 +137,7 @@ function renderPreview() {
     return `<button type="button" class="preview-object preview-${escapeHtml(obj.type)}" data-preview-object="${escapeHtml(obj.id)}" style="left:${left}%;top:${top}%"><span>${glyph}</span><small>${escapeHtml(obj.name)}</small></button>`;
   }).join("") + (visible.length ? "" : '<p class="preview-empty">Добавь объекты в сцену, чтобы увидеть игру.</p>');
 }
-function stopPreview() { previewActive = false; renderEditor(); }
+function stopPreview() { previewActive = false; previewRuntime = null; renderEditor(); }
 
 function persistProject() {
   if (!project) return;
@@ -172,14 +177,10 @@ document.addEventListener("click", (event) => {
   if (event.target.closest("#stopPreview")) { stopPreview(); return; }
   const previewObject = event.target.closest("[data-preview-object]");
   if (previewObject && previewActive) {
-    const tapBlocks = currentScene()?.blocks.filter((block) => block.event === "onTap" && block.action === "addScore") ?? [];
-    if (tapBlocks.length) {
-      previewScore += tapBlocks.reduce((sum, block) => sum + Number(block.value || 0), 0);
-      const score = editorRoot.querySelector("#previewScore");
-      if (score) score.textContent = String(previewScore);
-    }
-    previewObject.classList.add("collected");
-    notify(tapBlocks.length ? "Попадание! Очки начислены." : "Объект нажат. Добавь событие «Касание → очки» для начисления очков.");
+    previewRuntime = dispatchGameEvent(previewRuntime, "onTap", { targetId: previewObject.dataset.previewObject });
+    previewScore = previewRuntime.score;
+    renderPreview();
+    notify("Событие касания обработано.");
     return;
   }
   const nav = event.target.closest("[data-nav]");
