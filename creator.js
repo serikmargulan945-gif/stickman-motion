@@ -2,6 +2,7 @@ import { gameCatalog } from "./platform/catalog.js";
 import { createEditorProject, addEditorScene, addSceneObject, updateSceneObject, addActionBlock, validateEditorProject } from "./platform/editor.js";
 import { createGameRuntime, dispatchGameEvent, stepGameRuntime } from "./platform/runtime.js";
 import { MotionGameBridge } from "./platform/motion-bridge.js";
+import { MotionCamera } from "./platform/motion-camera.js";
 
 const $ = (selector) => document.querySelector(selector);
 const catalogRoot = $("#catalogGrid");
@@ -21,7 +22,8 @@ let previewFrameId = 0;
 let previewLastFrame = 0;
 let motionLastFrameAt = 0;
 let motionProfile = "standing";
-const gameMotionChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("stickman-motion-game-input-v1") : null;
+const motionCamera = new MotionCamera();
+let motionVideoElement = null;
 const motionBridge = new MotionGameBridge({ onEvent: (motionEvent) => {
   if (!previewActive || !previewRuntime) return;
   previewRuntime = dispatchGameEvent(previewRuntime, motionEvent.type, motionEvent);
@@ -39,13 +41,7 @@ const motionBridge = new MotionGameBridge({ onEvent: (motionEvent) => {
     }
   }
 } });
-if (gameMotionChannel) gameMotionChannel.addEventListener("message", (message) => {
-  try {
-    motionBridge.ingest(message.data, Date.now());
-    motionLastFrameAt = Date.now();
-    motionProfile = message.data.profile === "seated" ? "сидя" : "стоя";
-  } catch (error) { console.warn("Invalid motion input frame ignored:", error); }
-});
+
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -163,12 +159,59 @@ function renderPreview() {
   const runtimeObjects = previewRuntime?.objects ?? Object.fromEntries(scene.objects.map((obj) => [obj.id, obj]));
   const visible = Object.values(runtimeObjects).filter((obj) => obj.visible);
   stage.classList.add("preview-mode");
-  stage.innerHTML = `<div class="preview-hud"><b>ПРЕДПРОСМОТР · ФИЗИКА</b><span id="motionInputStatus">ДВИЖЕНИЕ: ОЖИДАНИЕ КАМЕРЫ</span><span>Очки: <strong id="previewScore">${previewScore}</strong></span><button type="button" id="stopPreview">Остановить</button></div>` + visible.map((obj) => {
+  stage.innerHTML = `<div class="preview-hud"><b>ПРЕДПРОСМОТР · ФИЗИКА</b><span id="motionInputStatus">ДВИЖЕНИЕ: ОЖИДАНИЕ КАМЕРЫ</span><span>Очки: <strong id="previewScore">${previewScore}</strong></span><button type="button" id="toggleMotionCamera">Включить камеру</button><button type="button" id="stopPreview">Остановить</button></div>` + visible.map((obj) => {
     const left = Math.max(2, Math.min(98, (obj.x + 10) * 5));
     const top = Math.max(8, Math.min(95, (10 - obj.y) * 5));
     const glyph = obj.type === "target" ? "◎" : obj.type === "platform" ? "▰" : obj.type === "spawn" ? "⌖" : obj.type === "text" ? "T" : "◇";
     return `<button type="button" class="preview-object preview-${escapeHtml(obj.type)}" data-preview-object="${escapeHtml(obj.id)}" style="left:${left}%;top:${top}%"><span>${glyph}</span><small>${escapeHtml(obj.name)}</small></button>`;
   }).join("") + (visible.length ? "" : '<p class="preview-empty">Добавь объекты в сцену, чтобы увидеть игру.</p>');
+  ensureMotionVideo(stage);
+}
+function ensureMotionVideo(stage) {
+  if (!motionVideoElement) {
+    motionVideoElement = document.createElement("video");
+    motionVideoElement.id = "creatorMotionVideo";
+    motionVideoElement.autoplay = true;
+    motionVideoElement.muted = true;
+    motionVideoElement.playsInline = true;
+    Object.assign(motionVideoElement.style, {
+      position: "absolute", right: "10px", bottom: "10px", width: "min(28%, 150px)",
+      aspectRatio: "3 / 4", objectFit: "cover", borderRadius: "10px",
+      border: "1px solid #7ebcff", background: "#07101d", zIndex: "4",
+      display: "none", transform: "scaleX(-1)",
+    });
+  }
+  stage.appendChild(motionVideoElement);
+}
+async function toggleMotionCamera() {
+  const button = editorRoot.querySelector("#toggleMotionCamera");
+  if (motionCamera.running) {
+    motionCamera.stop();
+    motionBridge.reset();
+    motionLastFrameAt = 0;
+    if (motionVideoElement) motionVideoElement.style.display = "none";
+    if (button) button.textContent = "Включить камеру";
+    notify("Камера отключена.");
+    return;
+  }
+  try {
+    const stage = editorRoot.querySelector(".scene-stage");
+    ensureMotionVideo(stage);
+    motionVideoElement.style.display = "block";
+    if (button) button.disabled = true;
+    await motionCamera.start(motionVideoElement, (frame) => {
+      motionBridge.ingest(frame, Date.now());
+      motionLastFrameAt = Date.now();
+      motionProfile = frame.profile === "seated" ? "сидя" : "стоя";
+    });
+    if (button) { button.disabled = false; button.textContent = "Отключить камеру"; }
+    notify("Камера подключена. Движения управляют событиями игры.");
+  } catch (error) {
+    motionCamera.stop();
+    if (motionVideoElement) motionVideoElement.style.display = "none";
+    if (button) { button.disabled = false; button.textContent = "Включить камеру"; }
+    notify(error?.message || "Не удалось подключить камеру.");
+  }
 }
 function previewTick(timestamp) {
   if (!previewActive || !previewRuntime) return;
@@ -197,6 +240,10 @@ function previewTick(timestamp) {
 }
 function stopPreview() {
   previewActive = false;
+  motionCamera.stop();
+  motionBridge.reset();
+  motionLastFrameAt = 0;
+  if (motionVideoElement) motionVideoElement.style.display = "none";
   if (previewFrameId) cancelAnimationFrame(previewFrameId);
   previewFrameId = 0; previewRuntime = null; previewLastFrame = 0;
   renderEditor();
@@ -237,6 +284,7 @@ catalogRoot.addEventListener("click", (event) => {
 });
 document.addEventListener("click", (event) => {
   if (event.target.closest("#playPreview")) { startPreview(); return; }
+  if (event.target.closest("#toggleMotionCamera")) { toggleMotionCamera(); return; }
   if (event.target.closest("#stopPreview")) { stopPreview(); return; }
   const previewObject = event.target.closest("[data-preview-object]");
   if (previewObject && previewActive) {
