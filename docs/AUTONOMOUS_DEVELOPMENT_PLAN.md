@@ -7,7 +7,7 @@
 - Work in small, reviewable, reversible commits. Never overwrite unrelated files.
 - Prefer free and open-source dependencies. Do not add paid APIs, subscriptions, hosted inference, or required cloud services.
 - Do not download or bundle model weights with restrictive or unclear terms. Review licensing and intended-use restrictions first.
-- The user selected a feature-first sequence: defer device/manual testing until the core feature set is implemented. Keep source-level checks and existing CI configuration intact; do not claim anything was tested unless it was run and its result is available.
+- The user selected a feature-first sequence: defer automated checks, device/manual testing, and APK builds until the core feature set is implemented. The existing Android workflow is retained but temporarily changed to manual-only dispatch; restore push-triggered CI at the final verification phase. Do not claim anything was tested unless it was run and its result is available.
 - Maintain a concise progress log with completed work, changed files, known limitations, and the next task.
 - If a task requires a device, credentials, a paid service, legal approval, or user decision, record the blocker and continue with an independent task.
 
@@ -67,3 +67,10 @@ The immediate experience target is a seated-friendly 3D game: a person can sit i
 - Existing project already has a platform-core module, JVM tests, Android build workflow, and an isolated Android camera/pose prototype.
 - Important limitation: current MediaPipe Pose-33/world landmarks are not InstantHMR/MHR and are not a production full-body reconstruction.
 - Next: inspect current runtime and creator boundaries; update backlog with the smallest safe implementation tasks.
+
+
+### 2026-12-16 — Background workflow and test deferral
+- Added GitHub issue #1 as the persistent development backlog.
+- Added a daily ChatGPT automation to inspect the roadmap, implement the next independent task on the experimental branch, commit small changes, and update this log. It is scheduled to begin 2026-12-17 at approximately 19:00 Asia/Almaty; it is a daily run, not a continuously running 24/7 process.
+- Changed `.github/workflows/android-prototype.yml` to manual dispatch only. The existing syntax checks, unit tests, and Android APK build remain available for the final verification phase, but pushes no longer trigger them during feature development.
+- Next: audit current 3D rendering and the creator/runtime integration, then implement the next scoped feature without a broad rewrite.
