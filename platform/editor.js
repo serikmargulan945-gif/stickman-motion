@@ -5,6 +5,8 @@ const EVENTS = new Set(["onStart", "onTap", "onMotionAction", "onGesture"]);
 const ACTIONS = new Set(["moveObject", "setVisible", "addScore", "playSound", "spawnObject"]);
 const MOTION_ACTIONS = new Set(["reach.left", "reach.right", "lean.x"]);
 const GESTURES = new Set(["hands.up", "hands.together", "torso.visible"]);
+const AVATAR_PRESETS = new Set(["hero", "robot", "runner"]);
+const AVATAR_COLORS = new Set(["#35c9a5", "#5d8df5", "#e5a34b", "#bd7ce8", "#e87591", "#e8edf2"]);
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{1,47}$/;
 
 function requireId(value, label) {
@@ -32,6 +34,7 @@ export function createEditorProject(manifestInput) {
   return freezeProject({
     schemaVersion: 1,
     game: manifest,
+    avatar: { preset: "hero", color: "#35c9a5", accent: "#e8edf2" },
     scenes: [],
   });
 }
@@ -110,9 +113,27 @@ export function addActionBlock(project, sceneId, blockInput) {
   return replaceScene(project, sceneId, { ...scene, blocks: [...scene.blocks, block] });
 }
 
+
+/** Updates the project's visual avatar settings without allowing arbitrary markup or styles. */
+export function updateEditorAvatar(project, changes = {}) {
+  if (!project || project.schemaVersion !== 1) throw new TypeError("Invalid editor project.");
+  const current = project.avatar ?? { preset: "hero", color: "#35c9a5", accent: "#e8edf2" };
+  const next = {
+    preset: changes.preset === undefined ? current.preset : changes.preset,
+    color: changes.color === undefined ? current.color : changes.color,
+    accent: changes.accent === undefined ? current.accent : changes.accent,
+  };
+  if (!AVATAR_PRESETS.has(next.preset)) throw new TypeError("Unsupported avatar preset.");
+  if (!AVATAR_COLORS.has(next.color) || !AVATAR_COLORS.has(next.accent)) throw new TypeError("Unsupported avatar color.");
+  return freezeProject({ ...project, avatar: next });
+}
+
 export function validateEditorProject(project) {
   if (!project || project.schemaVersion !== 1 || !Array.isArray(project.scenes)) throw new TypeError("Invalid editor project.");
   validateGameManifest(project.game);
+  if (project.avatar) {
+    if (!AVATAR_PRESETS.has(project.avatar.preset) || !AVATAR_COLORS.has(project.avatar.color) || !AVATAR_COLORS.has(project.avatar.accent)) throw new TypeError("Invalid avatar settings.");
+  }
   const sceneIds = new Set();
   for (const scene of project.scenes) {
     requireId(scene.id, "Scene ID");
