@@ -1,0 +1,69 @@
+# Stickman Motion — Autonomous Development Plan
+
+## Operating rules
+
+- Preserve the existing project and all working features.
+- Keep implementation on `experiment/instanthmr-android`; do not merge into `main` without explicit user approval.
+- Work in small, reviewable, reversible commits. Never overwrite unrelated files.
+- Prefer free and open-source dependencies. Do not add paid APIs, subscriptions, hosted inference, or required cloud services.
+- Do not download or bundle model weights with restrictive or unclear terms. Review licensing and intended-use restrictions first.
+- The user selected a feature-first sequence: defer device/manual testing until the core feature set is implemented. Keep source-level checks and existing CI configuration intact; do not claim anything was tested unless it was run and its result is available.
+- Maintain a concise progress log with completed work, changed files, known limitations, and the next task.
+- If a task requires a device, credentials, a paid service, legal approval, or user decision, record the blocker and continue with an independent task.
+
+## Product direction
+
+Stickman Motion is a game platform that supports ordinary input (touch, keyboard, controller) and optional camera-based motion input. Motion capture is a shared platform capability, not a requirement for every game. The Android camera prototype and web prototype remain separate clients until their shared contracts are stable.
+
+The immediate experience target is a seated-friendly 3D game: a person can sit in front of a phone or computer camera, control a full 3D character with upper-body movement, and switch to touch/keyboard fallback. Full-body standing capture and higher-detail reconstruction remain later optional capabilities.
+
+## Work phases and acceptance criteria
+
+### Phase A — Preserve and map the current implementation
+- Inventory web app, platform modules, creator, Android prototype, workflows, and documentation.
+- Identify duplicated responsibilities and missing interfaces without rewriting working modules.
+- Keep Android experimental branch isolated from `main`.
+- Acceptance: architecture map and prioritized backlog are current.
+
+### Phase B — Shared platform foundation
+- Define stable game manifest, input action names, capability declarations, lifecycle, and save-state interfaces.
+- Keep games independent of camera/model-specific landmarks.
+- Add safe package validation boundaries; do not execute arbitrary uploaded scripts.
+- Acceptance: built-in game can consume normalized input from at least one ordinary input source and the motion adapter contract.
+
+### Phase C — 3D character and seated motion
+- Improve connected torso/pelvis/limb geometry and stable joint orientation.
+- Establish consistent left/right, up/down, depth, camera mirroring, and root coordinate conventions.
+- Support seated upper-body tracking (head, shoulders, elbows, wrists, torso) without requiring ankles or a T-pose.
+- Make hand/finger tracking optional; degrade gracefully when confidence is low or a joint is occluded.
+- Acceptance: a coherent 3D character can be driven by normalized seated pose data, with touch/keyboard fallback.
+
+### Phase D — Game runtime and first playable experience
+- Implement a reusable scene/game lifecycle and first-person-friendly camera option.
+- Add movement, crouch/lean, block/guard and interaction mappings only where the input signal is stable.
+- Provide pause, settings, and accessible controls.
+- Acceptance: one complete offline playable game loop using the shared input contract.
+
+### Phase E — Creator and platform shell
+- Integrate catalog, game launch, settings, creator templates, and declarative event/action blocks.
+- Keep publishing private/unlisted until validation and moderation controls exist.
+- Acceptance: users can select and launch built-in games; creator MVP can save a valid local project.
+
+### Phase F — Android packaging and optimization
+- Stabilize camera lifecycle, frame conversion, background inference, and Android/web input parity.
+- Build a distributable Android package using free CI tooling.
+- Acceptance: reproducible debug APK build; device-specific performance claims only after target-device measurements.
+
+### Phase G — Final verification and release preparation
+- Only after the core feature phases: run full automated checks, inspect build output, and prepare a manual device checklist.
+- Resolve release blockers and document limitations. Do not claim production readiness until verified.
+
+## Progress log
+
+### 2026-12-16 — Autonomy setup
+- Confirmed repository: `serikmargulan945-gif/stickman-motion`.
+- Confirmed working branch: `experiment/instanthmr-android`; main remains separate.
+- Inspected existing platform architecture, Android prototype, InstantHMR audit, and Android build workflow.
+- Existing project already has a platform-core module, JVM tests, Android build workflow, and an isolated Android camera/pose prototype.
+- Important limitation: current MediaPipe Pose-33/world landmarks are not InstantHMR/MHR and are not a production full-body reconstruction.
+- Next: inspect current runtime and creator boundaries; update backlog with the smallest safe implementation tasks.
