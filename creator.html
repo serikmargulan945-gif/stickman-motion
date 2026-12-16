@@ -2,20 +2,20 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a1020"><title>Stickman Motion · Каталог и редактор</title>
+<meta name="theme-color" content="#07131a"><meta name="description" content="MOVA — игровая платформа. Играй, создавай и управляй играми движением."><title>MOVA — игровая платформа</title>
 <link rel="stylesheet" href="./creator.css">
 </head>
 <body>
-<header class="topbar"><a class="brand" href="./index.html"><span class="brand-mark">S</span><span>STICKMAN MOTION<small>ПЛАТФОРМА ИГР</small></span></a><button id="backHome" class="quiet">← К Motion Capture</button></header>
+<header class="topbar"><a class="brand" href="./index.html"><span class="brand-mark">M</span><span>MOVA<small>ИГРОВАЯ ПЛАТФОРМА</small></span></a><button id="backHome" class="quiet">← Режим Motion Capture</button></header>
 <main>
-<section class="hero"><div class="eyebrow">ИГРАЙ · СОЗДАВАЙ · ДЕЛИСЬ</div><h1>Твоя следующая игра<br><span>начинается здесь.</span></h1><p>Выбирай шаблон и собирай игру из объектов и блоков. Для старта программирование не требуется.</p><div class="hero-pills"><span>✦ Motion Capture</span><span>◇ Сенсорное управление</span><span>⌘ Клавиатура</span></div></section>
+<section class="hero"><div class="eyebrow">ИГРАЙ · СОЗДАВАЙ · ДВИГАЙСЯ</div><h1>Добро пожаловать в<br><span>MOVA Universe.</span></h1><p>Открывай игровые миры, пробуй управление движением и создавай собственные игры. Начать можно без программирования.</p><div class="hero-pills"><span>✦ Управление движением</span><span>◇ Сенсорное управление</span><span>⌘ Клавиатура и геймпад</span></div></section>
 <nav class="tabs"><button data-nav="catalog" class="active">Каталог игр</button><button data-nav="editor">Конструктор</button></nav>
-<section data-view="catalog" class="view active"><div class="section-heading"><div><div class="eyebrow">БЫСТРЫЙ СТАРТ</div><h2>Выбери шаблон</h2><p>Это стартовые проекты. Их можно менять в конструкторе.</p></div><label class="search"><span>⌕</span><input id="catalogSearch" placeholder="Найти игру или жанр"></label></div><div id="catalogGrid" class="catalog-grid"></div></section>
+<section data-view="catalog" class="view active"><div class="section-heading"><div><div class="eyebrow">БЫСТРЫЙ СТАРТ</div><h2>Начни создавать</h2><p>Выбери основу и преврати её в собственную игру.</p></div><label class="search"><span>⌕</span><input id="catalogSearch" placeholder="Найти игру или жанр"></label></div><div id="catalogGrid" class="catalog-grid"></div></section>
 <section data-view="editor" class="view"><div class="editor-heading"><div><div class="eyebrow">ВИЗУАЛЬНЫЙ РЕДАКТОР · BETA</div><h2 id="projectTitle">Твой проект</h2><p id="projectMeta" class="muted">Сначала выбери шаблон</p></div><div class="editor-actions"><button id="playPreview" class="primary">▶ Играть / предпросмотр</button><button id="exportProject" class="outline">Экспорт проекта ↗</button></div></div>
 <div id="editorWorkspace"><div class="empty-state"><div class="empty-icon">✦</div><h2>Начни с шаблона</h2><p>Выбери игру в каталоге, чтобы открыть конструктор.</p><button class="primary" data-go-catalog>Открыть каталог</button></div></div>
 </section>
 </main>
-<footer><span>STICKMAN MOTION</span><span>Конструктор v0.1 · локальный прототип</span></footer>
+<footer><span>MOVA</span><span>Игровая платформа · ранняя версия</span></footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="./creator.js"></script>
 </body></html>
