@@ -15,6 +15,7 @@ let toastTimer = 0;
 let dragState = null;
 // Keep the legacy storage key so existing saved projects remain available after the rebrand.
 const PROJECT_STORAGE_KEY = "stickman-creator-project";
+const PROJECTS_STORAGE_KEY = "game-hub-projects";
 let hasSavedProject = false;
 let previewActive = false;
 let previewScore = 0;
@@ -204,7 +205,7 @@ function createFromTemplate(templateId, launch = false) {
   if (!selectedTemplate) return;
   const title = selectedTemplate.title;
   const slug = title.toLocaleLowerCase("ru").replace(/[^a-zа-я0-9]+/giu, "-").replace(/^-|-$/g, "").replace(/[^a-z0-9-]/g, "game").slice(0, 30);
-  const id = ("game-" + slug).replace(/-+/g, "-").slice(0, 64);
+  const id = ("game-" + slug + "-" + Date.now().toString(36)).replace(/-+/g, "-").slice(0, 64);
   try {
     project = createEditorProject(gameCatalog.createManifest(templateId, {
       id: id.length >= 3 ? id : "my-game",
@@ -390,10 +391,47 @@ function stopPreview() {
 
 function persistProject() {
   if (!project) return;
+  const snapshot = { schemaVersion: 1, project, activeSceneId, templateId: selectedTemplate?.id ?? null, updatedAt: Date.now() };
   try {
-    localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify({ schemaVersion: 1, project, activeSceneId, templateId: selectedTemplate?.id ?? null }));
+    localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(snapshot));
+    const previous = readStoredJson(PROJECTS_STORAGE_KEY, []);
+    const list = Array.isArray(previous) ? previous.filter((item) => item?.project?.game?.id !== project.game.id) : [];
+    list.unshift(snapshot);
+    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(list.slice(0, 40)));
     hasSavedProject = true;
   } catch { notify("Не удалось сохранить проект. Проверь свободное место в браузере."); }
+}
+function renderMyGames() {
+  const root = document.querySelector("#myGamesGrid");
+  if (!root) return;
+  const saved = readStoredJson(PROJECTS_STORAGE_KEY, []);
+  const projects = Array.isArray(saved) ? saved.filter((item) => item?.project?.game?.id && typeof item.project.game.title === "string") : [];
+  if (!projects.length) {
+    root.innerHTML = '<div class="empty-state"><div class="empty-icon">✦</div><h2>Здесь пока пусто</h2><p>Создай игру из шаблона — и она появится в этой коллекции.</p><button class="primary" data-nav="catalog">Найти игру</button></div>';
+    return;
+  }
+  root.innerHTML = projects.map((item) => {
+    const p = item.project;
+    const date = new Date(item.updatedAt || Date.now()).toLocaleDateString("ru-RU");
+    return '<article class="my-game-card"><div class="my-game-art">◇</div><div class="my-game-info"><h3>' + escapeHtml(p.game.title) + '</h3><p>Сцен: ' + p.scenes.length + ' · Обновлено: ' + date + '</p><div class="my-game-actions"><button class="primary" data-open-project="' + escapeHtml(p.game.id) + '">Открыть</button><button class="outline" data-delete-project="' + escapeHtml(p.game.id) + '">Удалить</button></div></div></article>';
+  }).join("");
+}
+function openSavedProject(id) {
+  const saved = readStoredJson(PROJECTS_STORAGE_KEY, []);
+  const item = Array.isArray(saved) ? saved.find((entry) => entry?.project?.game?.id === id) : null;
+  if (!item || !validateEditorProject(item.project)) { notify("Не удалось открыть этот проект."); return; }
+  project = item.project;
+  activeSceneId = project.scenes.some((scene) => scene.id === item.activeSceneId) ? item.activeSceneId : project.scenes[0].id;
+  selectedTemplate = item.templateId ? gameCatalog.get(item.templateId) : null;
+  try { localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(item)); } catch {}
+  hasSavedProject = true; showView("editor"); renderEditor(); notify("Проект открыт.");
+}
+function deleteSavedProject(id) {
+  const saved = readStoredJson(PROJECTS_STORAGE_KEY, []);
+  if (!Array.isArray(saved)) return;
+  try { localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(saved.filter((item) => item?.project?.game?.id !== id))); } catch {}
+  if (project?.game?.id === id) { project = null; selectedTemplate = null; activeSceneId = null; hasSavedProject = false; }
+  renderMyGames(); notify("Проект удалён из списка.");
 }
 function restoreProject() {
   try {
@@ -430,6 +468,10 @@ catalogRoot.addEventListener("click", (event) => {
 document.querySelectorAll("[data-category]").forEach((button) => button.addEventListener("click", () => renderCatalog($("#catalogSearch").value, button.dataset.category)));
 document.querySelectorAll("[data-scroll-games]").forEach((button) => button.addEventListener("click", () => $("#gamesSection").scrollIntoView({ behavior: "smooth", block: "start" })));
 document.addEventListener("click", (event) => {
+  const openProjectButton = event.target.closest("[data-open-project]");
+  if (openProjectButton) { openSavedProject(openProjectButton.dataset.openProject); return; }
+  const deleteProjectButton = event.target.closest("[data-delete-project]");
+  if (deleteProjectButton) { deleteSavedProject(deleteProjectButton.dataset.deleteProject); return; }
   if (event.target.closest("#playPreview")) { startPreview(); return; }
   if (event.target.closest("#toggleMotionProfile")) {
     const nextProfile = motionCamera.setProfile(motionCamera.profile === "standing" ? "seated" : "standing");
@@ -453,6 +495,7 @@ document.addEventListener("click", (event) => {
   if (nav) {
     if (nav.dataset.nav !== "editor" && previewActive) stopPreview();
     showView(nav.dataset.nav);
+    if (nav.dataset.nav === "my-games") renderMyGames();
   }
   if (event.target.closest("[data-go-catalog]")) {
     if (previewActive) stopPreview();
