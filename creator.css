@@ -119,3 +119,26 @@ footer{max-width:none}
 .details-actions{display:flex;gap:9px;margin-top:18px}
 .details-actions button{flex:1}
 @media(max-width:520px){.template-actions button{font-size:10px;padding:9px 7px}.details-content{padding:17px}.details-actions{flex-direction:column}.details-art{height:125px}}
+
+/* Curated discovery shelves */
+.game-shelf{margin:28px 0 34px}
+.shelf-heading,.catalog-all-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:14px}
+.shelf-heading h3,.catalog-all-heading h3{font-size:20px;margin:4px 0}
+.shelf-heading p{font-size:11px;color:#9ab5ae;margin:0}
+.shelf-count{flex-shrink:0;color:#80d9c4;font-size:10px;padding:6px 10px;border:1px solid #5cdbc12b;border-radius:30px;background:#0d2929}
+.shelf-track{display:grid;grid-auto-columns:minmax(205px,235px);grid-auto-flow:column;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 2px 13px;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:#347e70 #102328}
+.shelf-card{min-width:0;overflow:hidden;display:flex;flex-direction:column;border:1px solid #b8f3e51c;border-radius:15px;background:#0d2228;scroll-snap-align:start;transition:transform .18s,border-color .18s}
+.shelf-card:hover{transform:translateY(-3px);border-color:#50d5b355}
+.shelf-art{height:105px;display:grid;place-items:center;font-size:46px;color:#eafff7;background:radial-gradient(circle at 50% 35%,#2fc6a3,#155b55 58%,#102a2d)}
+.shelf-art.adventure{background:radial-gradient(circle at 50% 35%,#9a7bec,#433d86 60%,#1b203d)}
+.shelf-art.arcade{background:radial-gradient(circle at 50% 35%,#e6ad63,#86552d 60%,#30241d)}
+.shelf-card-info{padding:12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.shelf-card-info>b{font-size:13px;color:#e9faf5}
+.shelf-card-info>small{font-size:10px;color:#91aaa4}
+.shelf-card-actions{display:flex;gap:7px;margin-top:5px}
+.shelf-card-actions button{min-height:33px;padding:7px 12px;font-size:10px}
+.shelf-card-actions button:first-child{flex:1}
+.catalog-all-heading{margin-top:38px;padding-top:20px;border-top:1px solid #b8f3e51a}
+.catalog-all-heading .shelf-count{align-self:center}
+.catalog-grid{scroll-margin-top:80px}
+@media(max-width:620px){.game-shelf{margin:22px 0 28px}.shelf-heading h3,.catalog-all-heading h3{font-size:17px}.shelf-heading p{font-size:10px}.shelf-track{grid-auto-columns:minmax(175px,72vw);gap:10px}.shelf-art{height:92px}.shelf-card-info{padding:10px}.catalog-all-heading{margin-top:28px}}
