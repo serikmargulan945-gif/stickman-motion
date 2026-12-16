@@ -19,6 +19,7 @@ function finiteRange(value, label, min, max, fallback) {
   return n;
 }
 function freezeProject(project) {
+  if (project.avatar && !Object.isFrozen(project.avatar)) Object.freeze(project.avatar);
   for (const scene of project.scenes) {
     for (const object of scene.objects) Object.freeze(object);
     for (const block of scene.blocks) Object.freeze(block);
