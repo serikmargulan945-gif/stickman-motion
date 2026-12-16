@@ -65,7 +65,8 @@ function renderCatalog(query = "") {
       <div class="template-info"><div class="chips"><span>${escapeHtml(item.category)}</span><span>Для новичков</span></div>
         <h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p>
         <small>Управление: ${item.supportedInputs.map(escapeHtml).join(" · ")}</small>
-        <button class="primary full" data-create-template="${escapeHtml(item.id)}">Создать на основе шаблона</button>
+        <small class="template-requirement">${item.supportedInputs.includes("motion") ? "Камера включится при запуске предпросмотра" : "Камера не требуется"}</small>
+        <button class="primary full" data-create-template="${escapeHtml(item.id)}">Создать игру</button>
       </div>
     </article>`).join("") : '<p class="empty">Ничего не найдено. Попробуй другое название.</p>');
 }
@@ -151,6 +152,10 @@ function startPreview() {
   previewLastFrame = 0;
   renderPreview();
   previewFrameId = requestAnimationFrame(previewTick);
+  // Request motion capture only after the player deliberately starts a motion-enabled game.
+  if (project.game.supportedInputs.includes("motion")) {
+    queueMicrotask(() => { if (previewActive) toggleMotionCamera(); });
+  }
 }
 function renderPreview() {
   const scene = currentScene();
