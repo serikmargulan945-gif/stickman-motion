@@ -15,6 +15,12 @@ export class MotionCamera {
     this.onFrame = null;
     this.lastVideoTime = -1;
     this.busy = false;
+    this.profile = "standing";
+  }
+
+  setProfile(profile) {
+    this.profile = profile === "seated" ? "seated" : "standing";
+    return this.profile;
   }
 
   async start(video, onFrame) {
@@ -59,7 +65,7 @@ export class MotionCamera {
     try {
       const result = this.landmarker.detectForVideo(this.video, performance.now());
       const landmarks = result.landmarks?.[0] ?? null;
-      this.onFrame?.(createMotionSDKFrame(landmarks, Date.now(), { profile: "standing" }));
+      this.onFrame?.(createMotionSDKFrame(landmarks, Date.now(), { profile: this.profile }));
     } catch (error) {
       console.warn("Creator motion frame failed:", error);
     } finally {
