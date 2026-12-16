@@ -287,7 +287,8 @@ function saveAvatarSettings() {
     notify("Внешний вид персонажа сохранён.");
   } catch (error) { notify(error.message); }
 }
-\nfunction addObject(type) {
+
+function addObject(type) {
   if (!project || !currentScene()) return;
   const count = currentScene().objects.length + 1;
   const names = { target: "Цель " + count, platform: "Платформа " + count, spawn: "Точка появления " + count, text: "Текст " + count, sprite: "Объект " + count };
