@@ -120,14 +120,13 @@ body.game-active #motionDiagnostics{display:block}
 <div id="mainMenu"><div class="panel"><div class="menuLayout"><div class="menuCharacterZone"><div class="menuCharacterHint">Твой 3D-манекен будет повторять движения в реальном времени.</div></div><div class="menuControlZone"><div class="menuControlCard"><div class="eyebrow">STICKMAN MOTION</div><h2>Главное меню</h2><p>Сейчас проверяем только захват и анимацию тела.</p><div class="menuButtons"><button data-mode="offline">Проверить движения</button><button class="secondary" data-mode="settings">Настройки</button></div><div id="menuStatus">Калибровка завершена</div><div id="trackingStatus"><span id="trackingDot"></span><span id="trackingText">ОЖИДАНИЕ КАМЕРЫ</span></div><div id="touchProgress"></div></div></div></div></div></div><div id="pauseMenu"><div class="pausePanel"><div class="eyebrow">ИГРА НА ПАУЗЕ</div><h2>Пауза</h2><p>Скрести руки крестом X перед грудью, чтобы снова открыть это меню.</p><div class="pauseButtons"><button id="resumeGame">Продолжить игру</button><button id="pauseSettings" class="secondary">Настройки</button><button id="restartGame" class="secondary">Перезапустить бой</button><button id="backToMenu" class="secondary">Главное меню</button></div><div id="pauseStatus"></div></div></div><div id="gameHud"><span>ТЕСТ 3D MOTION CAPTURE</span><div id="testTrackingStatus"><span id="testTrackingDot"></span><span id="testTrackingText">ОЖИДАНИЕ КАМЕРЫ</span></div><span>Встань так, чтобы всё тело было видно камере</span><span id="depthDebug">ГЛУБИНА РУК · ожидание</span></div><div id="motionDiagnostics"><strong>V22 · ДИАГНОСТИКА ДВИЖЕНИЯ</strong>\nОжидание данных камеры…</div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { GameRegistry, InputRouter, createMotionInputFrame, createMotionSDKFrame } from './platform/core.js';
+import { GameRegistry, InputRouter, createMotionInputFrame } from './platform/core.js';
 // Shared input contract is exercised by the platform-core CI tests.
 import {PoseLandmarker,HandLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const platformGames=new GameRegistry();
 platformGames.register({id:'motion.playground',title:'Motion Playground',version:'0.1.0',creator:'Stickman Motion',supportedInputs:['motion','touch','keyboard','controller']});
 const activePlatformGame=platformGames.get('motion.playground');
 const platformInputRouter=new InputRouter();
-const gameMotionChannel=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('stickman-motion-game-input-v1'):null;
 let latestGameActions=Object.freeze({});
 const stage=document.querySelector('#stage'),video=document.querySelector('#cam'),status=document.querySelector('#status'),fpsEl=document.querySelector('#fps'),scanBtn=document.querySelector('#scan'),handOverlay=document.querySelector('#handOverlay'),handCtx=handOverlay.getContext('2d');
 const scene=new THREE.Scene();scene.background=null;
@@ -605,10 +604,6 @@ function loop(){
    poseFrameCount++;
    const rawLandmarks=r.landmarks?.[0]||null;
    latestGameActions=platformInputRouter.compose([createMotionInputFrame(rawLandmarks,stamp)]).actions;
-   if(gameMotionChannel){
-    try{gameMotionChannel.postMessage(createMotionSDKFrame(rawLandmarks,Date.now(),{profile:'standing'}));}
-    catch(inputError){console.warn('Game motion frame publish failed:',inputError);}
-   }
    if(!gameActive){drawPoseSkeleton2D(rawLandmarks);drawHands(lastHands);}
    else{handCtx.clearRect(0,0,handOverlay.width,handOverlay.height);}
    latestLandmarks=rawLandmarks?smoothPose(rawLandmarks):null;
