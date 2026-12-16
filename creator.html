@@ -8,7 +8,7 @@
 <body>
 <header class="topbar">
   <a class="brand" href="./creator.html" aria-label="Главная"><span class="brand-mark">G</span><span>GAME HUB<small>ИГРОВАЯ ПЛАТФОРМА</small></span></a>
-  <nav class="top-links"><button class="top-link active" data-nav="catalog">Игры</button><button class="top-link" data-nav="editor">Создать игру</button></nav>
+  <nav class="top-links"><button class="top-link active" data-nav="catalog">Игры</button><button class="top-link" data-nav="editor">Создать игру</button></nav><button id="openProfile" class="profile-button" type="button">Игрок</button>
   <button id="backHome" class="quiet">Motion Capture</button>
 </header>
 <main>
@@ -19,7 +19,7 @@
 <nav class="tabs"><button data-nav="catalog" class="active">Главная</button><button data-nav="editor">Конструктор</button></nav>
 <section data-view="catalog" class="view active" id="gamesSection">
   <div class="section-heading"><div><div class="eyebrow">ОТКРЫВАЙ НОВОЕ</div><h2>Выбери свою игру</h2><p>Запускай демо или используй понравившуюся игру как основу для своего проекта.</p></div><label class="search"><span>⌕</span><input id="catalogSearch" placeholder="Поиск игр и жанров" autocomplete="off"></label></div>
-  <div class="category-bar" id="categoryBar"><button class="category-chip active" data-category="all">Все игры</button><button class="category-chip" data-category="motion">Управление движением</button><button class="category-chip" data-category="adventure">Приключения</button><button class="category-chip" data-category="arcade">Аркады</button></div>
+  <div class="category-bar" id="categoryBar"><button class="category-chip active" data-category="all">Все игры</button><button class="category-chip" data-category="motion">Управление движением</button><button class="category-chip" data-category="adventure">Приключения</button><button class="category-chip" data-category="arcade">Аркады</button><button class="category-chip" data-category="favorites">♡ Избранное</button></div>
   <div id="catalogGrid" class="catalog-grid"></div>
   <div class="creator-promo"><div><div class="eyebrow">ТВОЯ ИДЕЯ МОЖЕТ СТАТЬ ИГРОЙ</div><h2>Создай собственный мир</h2><p>Начни с готового шаблона, расставь объекты и добавь игровые события.</p></div><button class="primary" data-nav="editor">Открыть конструктор ↗</button></div>
 </section>
