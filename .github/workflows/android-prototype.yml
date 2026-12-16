@@ -2,18 +2,6 @@ name: Build Stickman Motion Android prototype
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - experiment/instanthmr-android
-    paths:
-      - "android-prototype/**"
-      - "index.html"
-      - "creator.html"
-      - "creator.js"
-      - "creator.css"
-      - "platform/**"
-      - "docs/PLATFORM_ARCHITECTURE.md"
-      - ".github/workflows/android-prototype.yml"
 
 concurrency:
   group: stickman-motion-android-${{ github.ref }}
@@ -43,7 +31,6 @@ jobs:
           PY
           node --check --input-type=module < /tmp/stickman-motion-module.js
           node --check creator.js
-
 
       - name: Run platform core tests
         run: node --test platform/*.test.js
