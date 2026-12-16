@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEditorProject, addEditorScene, addSceneObject, addActionBlock, validateEditorProject } from "./editor.js";
+import { createEditorProject, addEditorScene, addSceneObject, updateSceneObject, addActionBlock, validateEditorProject } from "./editor.js";
 
 const manifest = {
   id: "creator.demo", title: "Моя игра", version: "0.1.0", creator: "Player",
@@ -51,4 +51,16 @@ test("rejects executable or invalid blocks and missing references", () => {
     id: "b1", event: "onTap", action: "moveObject", targetId: "missing",
   }));
   assert.throws(() => addEditorScene(project, { id: "../bad" }));
+});
+
+test("moves and scales scene objects immutably within editor bounds", () => {
+  let project = addEditorScene(createEditorProject(manifest), { id: "main" });
+  project = addSceneObject(project, "main", { id: "target-1", type: "target", x: 0, y: 0 });
+  const moved = updateSceneObject(project, "main", "target-1", { x: 4.5, y: -2, scale: 1.4 });
+  assert.equal(project.scenes[0].objects[0].x, 0);
+  assert.equal(moved.scenes[0].objects[0].x, 4.5);
+  assert.equal(moved.scenes[0].objects[0].y, -2);
+  assert.equal(moved.scenes[0].objects[0].scale, 1.4);
+  assert.throws(() => updateSceneObject(moved, "main", "target-1", { x: 500 }));
+  assert.throws(() => updateSceneObject(moved, "main", "missing", { x: 1 }));
 });
