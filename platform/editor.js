@@ -3,7 +3,7 @@ import { validateGameManifest } from "./core.js";
 const OBJECT_TYPES = new Set(["sprite", "platform", "target", "spawn", "text"]);
 const EVENTS = new Set(["onStart", "onTap", "onMotionAction", "onGesture"]);
 const ACTIONS = new Set(["moveObject", "setVisible", "addScore", "playSound", "spawnObject"]);
-const MOTION_ACTIONS = new Set(["reach.left", "reach.right", "lean.x", "lean.y", "head.pitch"]);
+const MOTION_ACTIONS = new Set(["reach.left", "reach.right", "lean.x"]);
 const GESTURES = new Set(["hands.up", "hands.together", "torso.visible"]);
 const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{1,47}$/;
 
