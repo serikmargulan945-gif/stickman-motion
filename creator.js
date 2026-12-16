@@ -1,6 +1,7 @@
 import { gameCatalog } from "./platform/catalog.js";
 import { createEditorProject, addEditorScene, addSceneObject, updateSceneObject, addActionBlock, validateEditorProject } from "./platform/editor.js";
 import { createGameRuntime, dispatchGameEvent, stepGameRuntime } from "./platform/runtime.js";
+import { MotionGameBridge } from "./platform/motion-bridge.js";
 
 const $ = (selector) => document.querySelector(selector);
 const catalogRoot = $("#catalogGrid");
@@ -18,6 +19,33 @@ let previewScore = 0;
 let previewRuntime = null;
 let previewFrameId = 0;
 let previewLastFrame = 0;
+let motionLastFrameAt = 0;
+let motionProfile = "standing";
+const gameMotionChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("stickman-motion-game-input-v1") : null;
+const motionBridge = new MotionGameBridge({ onEvent: (motionEvent) => {
+  if (!previewActive || !previewRuntime) return;
+  previewRuntime = dispatchGameEvent(previewRuntime, motionEvent.type, motionEvent);
+  previewScore = previewRuntime.score;
+  const stage = editorRoot.querySelector(".scene-stage");
+  if (stage) {
+    const score = stage.querySelector("#previewScore");
+    if (score) score.textContent = String(previewScore);
+    for (const obj of Object.values(previewRuntime.objects)) {
+      const node = stage.querySelector('[data-preview-object="' + obj.id + '"]');
+      if (node) {
+        node.style.left = Math.max(2, Math.min(98, (obj.x + 10) * 5)) + "%";
+        node.style.top = Math.max(8, Math.min(95, (10 - obj.y) * 5)) + "%";
+      }
+    }
+  }
+} });
+if (gameMotionChannel) gameMotionChannel.addEventListener("message", (message) => {
+  try {
+    motionBridge.ingest(message.data, Date.now());
+    motionLastFrameAt = Date.now();
+    motionProfile = message.data.profile === "seated" ? "сидя" : "стоя";
+  } catch (error) { console.warn("Invalid motion input frame ignored:", error); }
+});
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -120,6 +148,7 @@ function addBlock(event, action, when, targetId) {
 function startPreview() {
   if (!project || !currentScene()) { notify("Сначала создай проект."); return; }
   previewActive = true;
+  motionBridge.reset();
   previewRuntime = createGameRuntime(project, activeSceneId);
   previewRuntime = dispatchGameEvent(previewRuntime, "onStart");
   previewScore = previewRuntime.score;
@@ -134,7 +163,7 @@ function renderPreview() {
   const runtimeObjects = previewRuntime?.objects ?? Object.fromEntries(scene.objects.map((obj) => [obj.id, obj]));
   const visible = Object.values(runtimeObjects).filter((obj) => obj.visible);
   stage.classList.add("preview-mode");
-  stage.innerHTML = `<div class="preview-hud"><b>ПРЕДПРОСМОТР · ФИЗИКА</b><span>Очки: <strong id="previewScore">${previewScore}</strong></span><button type="button" id="stopPreview">Остановить</button></div>` + visible.map((obj) => {
+  stage.innerHTML = `<div class="preview-hud"><b>ПРЕДПРОСМОТР · ФИЗИКА</b><span id="motionInputStatus">ДВИЖЕНИЕ: ОЖИДАНИЕ КАМЕРЫ</span><span>Очки: <strong id="previewScore">${previewScore}</strong></span><button type="button" id="stopPreview">Остановить</button></div>` + visible.map((obj) => {
     const left = Math.max(2, Math.min(98, (obj.x + 10) * 5));
     const top = Math.max(8, Math.min(95, (10 - obj.y) * 5));
     const glyph = obj.type === "target" ? "◎" : obj.type === "platform" ? "▰" : obj.type === "spawn" ? "⌖" : obj.type === "text" ? "T" : "◇";
@@ -145,7 +174,6 @@ function previewTick(timestamp) {
   if (!previewActive || !previewRuntime) return;
   const delta = previewLastFrame ? (timestamp - previewLastFrame) / 1000 : 0;
   previewLastFrame = timestamp;
-  const before = previewRuntime;
   previewRuntime = stepGameRuntime(previewRuntime, delta);
   const stage = editorRoot.querySelector(".scene-stage");
   if (stage) {
@@ -162,6 +190,8 @@ function previewTick(timestamp) {
     }
     const score = stage.querySelector("#previewScore");
     if (score && score.textContent !== String(previewRuntime.score)) score.textContent = String(previewRuntime.score);
+    const motionStatus = stage.querySelector("#motionInputStatus");
+    if (motionStatus) motionStatus.textContent = Date.now() - motionLastFrameAt < 500 ? "ДВИЖЕНИЕ: ПОДКЛЮЧЕНО · " + motionProfile : "ДВИЖЕНИЕ: ОЖИДАНИЕ КАМЕРЫ";
   }
   previewFrameId = requestAnimationFrame(previewTick);
 }
