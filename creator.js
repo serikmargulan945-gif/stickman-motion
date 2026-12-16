@@ -13,7 +13,8 @@ let activeSceneId = null;
 let selectedTemplate = null;
 let toastTimer = 0;
 let dragState = null;
-// Keep the legacy storage key so existing saved projects remain available after the rebrand.\nconst PROJECT_STORAGE_KEY = "stickman-creator-project";
+// Keep the legacy storage key so existing saved projects remain available after the rebrand.
+const PROJECT_STORAGE_KEY = "stickman-creator-project";
 let hasSavedProject = false;
 let previewActive = false;
 let previewScore = 0;
