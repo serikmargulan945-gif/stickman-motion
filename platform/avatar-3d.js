@@ -19,14 +19,20 @@ function createRig(){
   const shoulder=new THREE.Group();shoulder.position.set(side*.48,.32,0);torso.add(shoulder);sphere(shoulder,0,0,0,.18,.18,.18,jointMat);
   segment(shoulder,.59,.105,.14,wood);
   const elbow=new THREE.Group();elbow.position.y=-.59;shoulder.add(elbow);sphere(elbow,0,0,0,.12,.12,.12,jointMat);segment(elbow,.59,.075,.105,pale);
-  const hand=new THREE.Group();hand.position.y=-.59;elbow.add(hand);sphere(hand,0,-.08,0,.105,.14,.075,wood);
+  const hand=new THREE.Group();hand.position.y=-.59;elbow.add(hand);
+  const palm=new THREE.Group();palm.position.set(0,-.075,0);hand.add(palm);
+  sphere(palm,0,0,0,.112,.17,.078,wood);
+  sphere(palm,0,-.045,.012,.105,.105,.079,pale);
   const fingers=[];
   for(let f=0;f<5;f++){
-   const isThumb=f===0,offset=isThumb?-0.105:(f-2)*.042,baseY=isThumb?-.12:-.19;
-   const finger=new THREE.Group();finger.position.set(offset,baseY,isThumb?.005:0);hand.add(finger);const joints=[];
-   const lengths=isThumb?[.085,.065]:f===4?[.09,.07,.055]:[.105,.08,.06];
+   const isThumb=f===0;
+   const spread=isThumb?0:(f-2)*.047;
+   const offset=isThumb?side*.105:spread;
+   const baseY=isThumb?-.025:-.145;
+   const finger=new THREE.Group();finger.position.set(offset,baseY,isThumb?.012:.006);finger.rotation.z=isThumb?-side*.68:(f-2)*-.075;palm.add(finger);const joints=[];
+   const lengths=isThumb?[.09,.07]:f===4?[.095,.075,.055]:f===1?[.112,.086,.064]:[.12,.09,.066];
    let parent=finger;
-   lengths.forEach((len,index)=>{const bone=new THREE.Mesh(new THREE.CylinderGeometry(index===0?.018:.014,index===0?.022:.016,len,10),pale);bone.position.y=-len/2;parent.add(bone);const joint=new THREE.Group();joint.position.y=-len;parent.add(joint);sphere(joint,0,0,0,.019,.019,.019,jointMat);joints.push(joint);parent=joint;});
+   lengths.forEach((len,index)=>{const radius=index===0?.019:.015;const bone=new THREE.Mesh(new THREE.CylinderGeometry(radius*.82,radius,len,12),pale);bone.position.y=-len/2;parent.add(bone);const joint=new THREE.Group();joint.position.y=-len;parent.add(joint);sphere(joint,0,0,0,radius*1.08,radius*1.08,radius*1.08,jointMat);joints.push(joint);parent=joint;});
    fingers.push({group:finger,joints,index:f});
   }
   hands.push({group:hand,fingers,side});arms.push({shoulder,elbow,hand,side});
@@ -53,6 +59,8 @@ function mount(canvas){
   ["torsoZ","Корпус · наклон",rig.torso,"z"],
   ["leftShoulder","Левое плечо",rig.arms[0].shoulder,"z"],["rightShoulder","Правое плечо",rig.arms[1].shoulder,"z"],
   ["leftElbow","Левый локоть",rig.arms[0].elbow,"z"],["rightElbow","Правый локоть",rig.arms[1].elbow,"z"],
+  ["leftWristX","Левое запястье · наклон",rig.arms[0].hand,"x"],["leftWristY","Левое запястье · поворот",rig.arms[0].hand,"y"],
+  ["rightWristX","Правое запястье · наклон",rig.arms[1].hand,"x"],["rightWristY","Правое запястье · поворот",rig.arms[1].hand,"y"],
   ["leftHip","Левое бедро",rig.legs[0].hip,"x"],["rightHip","Правое бедро",rig.legs[1].hip,"x"],
   ["leftKnee","Левое колено",rig.legs[0].knee,"x"],["rightKnee","Правое колено",rig.legs[1].knee,"x"],
   ["leftFoot","Левая стопа",rig.legs[0].foot,"x"],["rightFoot","Правая стопа",rig.legs[1].foot,"x"]
