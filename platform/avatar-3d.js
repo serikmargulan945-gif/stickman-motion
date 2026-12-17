@@ -30,7 +30,7 @@ function createRig(){
 function mount(canvas){
  if(canvas.dataset.ready==="1"||!THREE)return;const host=canvas.parentElement;if(!host)return;
  try{const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.outputColorSpace=THREE.SRGBColorSpace;
- const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(34,1,.1,30);camera.position.set(0,1.15,7.2);camera.lookAt(0,1.15,0);
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,.1,30);camera.position.set(0,1.15,8.0);camera.lookAt(0,1.15,0);
  scene.add(new THREE.HemisphereLight(0xffe8c8,0x46301d,2.1));const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-3,5,5);scene.add(key);const fill=new THREE.DirectionalLight(0xe7b77e,1.1);fill.position.set(3,2,-3);scene.add(fill);
  const rig=createRig();scene.add(rig.root);let dragging=false,lastX=0,pose="relaxed";
  const poseButtons=document.createElement("div");poseButtons.className="avatar-pose-controls";poseButtons.innerHTML='<button type="button" data-pose="relaxed">Обычная</button><button type="button" data-pose="t">Т-поза</button><button type="button" data-pose="hands">Руки вверх</button>';host.appendChild(poseButtons);
