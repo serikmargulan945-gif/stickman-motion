@@ -74,3 +74,11 @@ The immediate experience target is a seated-friendly 3D game: a person can sit i
 - Added a daily ChatGPT automation to inspect the roadmap, implement the next independent task on the experimental branch, commit small changes, and update this log. It is scheduled to begin 2026-12-17 at approximately 19:00 Asia/Almaty; it is a daily run, not a continuously running 24/7 process.
 - Changed `.github/workflows/android-prototype.yml` to manual dispatch only. The existing syntax checks, unit tests, and Android APK build remain available for the final verification phase, but pushes no longer trigger them during feature development.
 - Next: audit current 3D rendering and the creator/runtime integration, then implement the next scoped feature without a broad rewrite.
+
+### 2026-12-17 — Normalized fallback input contract
+- Files changed: `.github/workflows/android-prototype.yml`, `platform/core.js`, `platform/core.test.js`, and this progress log.
+- Corrected the Android workflow trigger to `workflow_dispatch` only. The previous branch-push trigger was still present despite the earlier log claiming it had been removed. Existing syntax checks, unit tests, and APK packaging steps remain intact for the final manual verification phase.
+- Added `createInputFrame(source, actions, timestamp)` for touch, keyboard, and controller input. It clamps finite action values to [-1, 1], ignores non-finite values, freezes the normalized frame, and rejects invalid sources/shapes. Camera frames remain on the separate MotionSDK path.
+- Added focused unit-test cases for normalization, immutability, router priority, and invalid fallback inputs. Tests were not executed, per the feature-first instruction.
+- Blockers: none for this task. Seated pose tracking and 3D rendering still need further implementation; no target-phone validation has been performed.
+- Next: inspect the existing 3D avatar/runtime integration and implement one small seated upper-body animation improvement without changing the working renderer wholesale.
