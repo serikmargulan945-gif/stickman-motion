@@ -7,6 +7,10 @@ plugins {
 }
 
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     namespace = "dev.stickman.instanthmr"
     compileSdk = 35
 
