@@ -215,3 +215,79 @@ footer{max-width:none}
 @keyframes avatar-arm-left{0%,100%{transform:rotate(13deg)}50%{transform:rotate(16deg)}}
 @keyframes avatar-arm-right{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(-16deg)}}
 @media(prefers-reduced-motion:reduce){.editor-avatar-stage .editor-avatar,.editor-avatar-stage .avatar-body,.editor-avatar-stage .avatar-arm,.avatar-preview-card .editor-avatar{animation:none!important}}
+
+
+/* First shared avatar prototype: articulated wooden mannequin reference */
+.editor-avatar.wood-mannequin{
+  --wood:#c99a62;--wood-light:#e5c18b;--wood-shadow:#9b7046;--wood-joint:#b98550;
+  width:88px;height:156px;flex-basis:88px;color:var(--wood);
+}
+.editor-avatar.wood-mannequin .avatar-head{
+  left:31px;top:0;width:26px;height:31px;border:1px solid #9e754c;
+  border-radius:46% 46% 30% 30%;background:linear-gradient(105deg,#e8c996 0%,#c99a62 48%,#a97c4c 100%);
+  box-shadow:inset 4px 0 5px #fff3,inset -4px 0 5px #69421d33;
+}
+.editor-avatar.wood-mannequin .avatar-head:before,
+.editor-avatar.wood-mannequin .avatar-head:after{display:none}
+.editor-avatar.wood-mannequin .avatar-neck{
+  left:39px;top:29px;width:10px;height:11px;border:1px solid #9e754c;border-radius:2px;
+  background:linear-gradient(90deg,#a87949,#e1bd86 48%,#b48551);
+}
+.editor-avatar.wood-mannequin .avatar-body{
+  left:21px;top:39px;width:46px;height:48px;border:1px solid #9e754c;
+  border-radius:43% 43% 18% 18% / 23% 23% 12% 12%;
+  background:linear-gradient(100deg,#a87949 0%,#dfbd8c 22%,#c99a62 58%,#a87949 100%);
+  box-shadow:inset 5px 0 7px #fff3,inset -5px 0 7px #69421d33;
+}
+.editor-avatar.wood-mannequin .avatar-body:before{
+  left:8px;right:8px;top:7px;height:27px;border:0;border-radius:45% 45% 20% 20%;
+  background:repeating-linear-gradient(92deg,#fff0 0 5px,#fff2 6px,#71471b10 8px);
+}
+.editor-avatar.wood-mannequin .avatar-body:after{display:none}
+.editor-avatar.wood-mannequin .avatar-arm{
+  top:44px;width:13px;height:44px;border:1px solid #9e754c;border-radius:7px;
+  background:linear-gradient(90deg,#a87949,#dfbd8c 45%,#b1814e);
+  box-shadow:inset 3px 0 4px #fff3;
+}
+.editor-avatar.wood-mannequin .arm-left{left:7px;transform:rotate(5deg)}
+.editor-avatar.wood-mannequin .arm-right{right:7px;transform:rotate(-5deg)}
+.editor-avatar.wood-mannequin .avatar-hand{
+  top:85px;width:12px;height:13px;border:1px solid #9e754c;border-radius:40% 40% 48% 48%;
+  background:linear-gradient(90deg,#a87949,#e2c18e 50%,#b1814e);
+}
+.editor-avatar.wood-mannequin .hand-left{left:7px}
+.editor-avatar.wood-mannequin .hand-right{right:7px}
+.editor-avatar.wood-mannequin .avatar-leg{
+  top:87px;width:17px;height:57px;border:1px solid #9e754c;border-radius:8px 8px 6px 6px;
+  background:linear-gradient(90deg,#a87949,#dfbd8c 45%,#b1814e);
+  box-shadow:inset 3px 0 4px #fff3;
+}
+.editor-avatar.wood-mannequin .leg-left{left:24px;transform:rotate(2deg)}
+.editor-avatar.wood-mannequin .leg-right{right:24px;transform:rotate(-2deg)}
+.editor-avatar.wood-mannequin .avatar-leg:after{
+  left:-3px;right:-3px;bottom:-5px;height:9px;border:1px solid #9e754c;border-radius:4px 7px 5px 5px;
+  background:linear-gradient(100deg,#a87949,#e2c18e 55%,#b1814e);
+}
+.editor-avatar.wood-mannequin .avatar-accessory{display:none!important}
+.editor-avatar.wood-mannequin .avatar-joint{
+  position:absolute;z-index:4;display:block;width:13px;height:13px;border:1px solid #966b42;border-radius:50%;
+  background:radial-gradient(circle at 32% 28%,#efd4a4 0 18%,#c99a62 48%,#9b7046 100%);
+  box-shadow:inset 1px 1px 2px #fff5,0 1px 2px #0003;
+}
+.editor-avatar.wood-mannequin .joint-elbow-left{left:7px;top:79px}
+.editor-avatar.wood-mannequin .joint-elbow-right{right:7px;top:79px}
+.editor-avatar.wood-mannequin .joint-hip-left{left:27px;top:82px;width:12px;height:12px}
+.editor-avatar.wood-mannequin .joint-hip-right{right:27px;top:82px;width:12px;height:12px}
+.editor-avatar.wood-mannequin .joint-knee-left{left:25px;top:126px;width:14px;height:14px}
+.editor-avatar.wood-mannequin .joint-knee-right{right:25px;top:126px;width:14px;height:14px}
+.editor-avatar.wood-mannequin .avatar-neck,
+.editor-avatar.wood-mannequin .avatar-head,
+.editor-avatar.wood-mannequin .avatar-body,
+.editor-avatar.wood-mannequin .avatar-arm,
+.editor-avatar.wood-mannequin .avatar-hand,
+.editor-avatar.wood-mannequin .avatar-leg{filter:saturate(.86)}
+.editor-avatar-stage .editor-avatar.wood-mannequin{transform:scale(.92);transform-origin:bottom center;margin-bottom:-8px}
+.avatar-preview-card .editor-avatar.wood-mannequin{transform:scale(.78);transform-origin:center}
+@media(prefers-reduced-motion:reduce){
+  .editor-avatar.wood-mannequin,.editor-avatar.wood-mannequin *{animation:none!important}
+}
