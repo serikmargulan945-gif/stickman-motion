@@ -325,3 +325,14 @@ footer{max-width:none}
 .avatar-pose-controls button{border:1px solid #d8b17a66;border-radius:8px;padding:6px 8px;background:#182b32ed;color:#f6dfbd;font:700 9px/1.2 system-ui;white-space:nowrap;cursor:pointer}
 .avatar-pose-controls button.active{background:#c99a62;color:#20160c;border-color:#f0cc98}
 @media(max-width:420px){.avatar-pose-controls button{font-size:8px;padding:6px}}
+
+/* Independent joint tuning panel */
+.avatar-joint-panel{position:absolute;z-index:6;right:6px;top:6px;bottom:48px;width:min(178px,48%);overflow:auto;padding:8px;border:1px solid #d8b17a55;border-radius:10px;background:#17262beF;color:#f4dfc2;backdrop-filter:blur(8px);font:10px/1.3 system-ui;scrollbar-width:thin}
+.avatar-joint-panel-title{font-weight:800;font-size:11px;margin-bottom:7px}
+.avatar-joint-grid{display:grid;gap:6px}
+.avatar-joint-control{display:grid;gap:2px}
+.avatar-joint-control span{display:flex;justify-content:space-between;font-weight:650}
+.avatar-joint-control input{width:100%;height:15px;accent-color:#d5a66e}
+.avatar-joint-control output{font-size:9px;color:#d8b17a;text-align:right}
+.avatar-joint-reset{margin-top:8px;width:100%;border:1px solid #d8b17a88;border-radius:7px;padding:6px;background:#c99a62;color:#20160c;font-weight:800;font-size:10px}
+@media(max-width:420px){.avatar-joint-panel{width:min(150px,47%);font-size:9px;padding:6px}}
