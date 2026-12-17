@@ -11,6 +11,20 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+            storeFile = if (keystorePath.isNullOrBlank()) {
+                file("release-upload-key.jks")
+            } else {
+                file(keystorePath)
+            }
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
+
     namespace = "dev.stickman.instanthmr"
     compileSdk = 35
 
@@ -20,6 +34,13 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "0.3.0"
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     sourceSets.getByName("main").assets.srcDir(
