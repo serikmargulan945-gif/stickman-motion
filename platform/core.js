@@ -59,6 +59,30 @@ export class GameRegistry {
 
 const clampUnit = (value) => Math.max(-1, Math.min(1, Number.isFinite(value) ? value : 0));
 
+/** Build a normalized frame from non-camera controls.
+ * Motion frames must come from createMotionSDKFrame so camera data stays isolated.
+ */
+export function createInputFrame(source, actions = {}, timestamp = 0) {
+  if (!["touch", "keyboard", "controller"].includes(source)) {
+    throw new TypeError("Input frame source must be touch, keyboard, or controller.");
+  }
+  if (!actions || typeof actions !== "object" || Array.isArray(actions)) {
+    throw new TypeError("Input frame actions must be an object.");
+  }
+  const normalized = Object.create(null);
+  for (const [name, value] of Object.entries(actions)) {
+    if (typeof name !== "string" || name.trim() === "") {
+      throw new TypeError("Input action names must be non-empty strings.");
+    }
+    if (Number.isFinite(value)) normalized[name] = clampUnit(value);
+  }
+  return Object.freeze({
+    source,
+    timestamp: Number.isFinite(timestamp) ? timestamp : 0,
+    actions: Object.freeze(normalized),
+  });
+}
+
 /** Convert MediaPipe Pose landmarks to stable, game-neutral actions.
  * Pose indices: nose 0, shoulders 11/12, wrists 15/16.
  */
