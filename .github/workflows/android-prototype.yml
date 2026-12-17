@@ -2,9 +2,6 @@ name: Build Stickman Motion Android prototype
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - experiment/instanthmr-android
 
 concurrency:
   group: stickman-motion-android-${{ github.ref }}
