@@ -106,6 +106,8 @@ public final class PlatformActivity extends ComponentActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // The platform opens on the game catalog. Camera permission is requested by a game only when needed.
         webView.loadUrl("https://appassets.androidplatform.net/assets/creator.html");
+        // Check GitHub Releases in the background; normal app startup never waits for it.
+        webView.postDelayed(() -> UpdateChecker.check(this), 2500);
     }
 
     @Override
