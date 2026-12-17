@@ -187,3 +187,31 @@ footer{max-width:none}
 .accessory-cap .avatar-accessory{display:block;left:20px;top:-2px;width:27px;height:9px;border:2px solid var(--avatar-accent);border-radius:10px 10px 2px 2px;background:var(--avatar-color)}
 .accessory-cap .avatar-accessory:after{content:"";position:absolute;right:-6px;bottom:-3px;width:14px;height:4px;border-radius:0 5px 5px 0;background:var(--avatar-accent)}
 .avatar-preview-card .editor-avatar{transform:scale(1.02);transform-origin:center}
+
+/* Avatar anatomy pass: connected neck, hands, chest detail and footwear */
+.avatar-neck{z-index:3;left:27px;top:20px;width:13px;height:11px;border-radius:3px 3px 5px 5px;background:var(--avatar-color);border-inline:1px solid var(--avatar-accent)}
+.avatar-head:before{content:"";position:absolute;left:4px;top:8px;width:3px;height:3px;border-radius:50%;background:#10232b;box-shadow:8px 0 0 #10232b}
+.avatar-head:after{content:"";position:absolute;left:7px;top:15px;width:5px;height:2px;border-radius:0 0 4px 4px;background:#10232b55}
+.avatar-body:before{content:"";position:absolute;left:5px;right:5px;top:5px;height:18px;border-radius:5px 5px 3px 3px;background:linear-gradient(110deg,#ffffff22,#ffffff05);border:1px solid #ffffff24}
+.avatar-body:after{content:"";position:absolute;left:13px;top:13px;width:5px;height:5px;border-radius:50%;background:var(--avatar-accent);box-shadow:0 0 7px var(--avatar-accent)}
+.avatar-hand{z-index:3;top:64px;width:12px;height:12px;border:2px solid var(--avatar-accent);border-radius:45% 45% 55% 55%;background:var(--avatar-color)}
+.hand-left{left:5px}.hand-right{right:4px}
+.avatar-leg:after{content:"";position:absolute;left:-2px;right:-3px;bottom:-2px;height:8px;border:2px solid var(--avatar-accent);border-radius:3px 7px 5px 5px;background:linear-gradient(120deg,var(--avatar-color),#071218)}
+.preset-robot .avatar-neck{border-radius:2px;background:linear-gradient(90deg,var(--avatar-accent),var(--avatar-color))}
+.preset-robot .avatar-hand{border-radius:3px;background:linear-gradient(135deg,var(--avatar-accent),var(--avatar-color))}
+.preset-runner .avatar-neck{height:8px;top:21px}
+.preset-runner .avatar-hand{border-radius:50%;width:10px;height:10px}
+.outfit-armor .avatar-neck{border-inline-width:2px}
+.outfit-armor .avatar-hand{border-width:3px;border-radius:3px}
+.outfit-sport .avatar-hand{border:0;box-shadow:inset 0 0 0 2px var(--avatar-accent)}
+.editor-avatar-stage .editor-avatar{animation:avatar-idle-float 2.8s ease-in-out infinite}
+.editor-avatar-stage .avatar-body{animation:avatar-breathe 3.2s ease-in-out infinite;transform-origin:center 70%}
+.editor-avatar-stage .arm-left{animation:avatar-arm-left 3.6s ease-in-out infinite}
+.editor-avatar-stage .arm-right{animation:avatar-arm-right 3.6s ease-in-out infinite}
+.avatar-preview-card .editor-avatar{animation:avatar-idle-card 3s ease-in-out infinite}
+@keyframes avatar-idle-float{0%,100%{transform:scale(.72) translateY(0)}50%{transform:scale(.72) translateY(-2px)}}
+@keyframes avatar-idle-card{0%,100%{transform:scale(1.02) translateY(0)}50%{transform:scale(1.02) translateY(-2px)}}
+@keyframes avatar-breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.018)}}
+@keyframes avatar-arm-left{0%,100%{transform:rotate(13deg)}50%{transform:rotate(16deg)}}
+@keyframes avatar-arm-right{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(-16deg)}}
+@media(prefers-reduced-motion:reduce){.editor-avatar-stage .editor-avatar,.editor-avatar-stage .avatar-body,.editor-avatar-stage .avatar-arm,.avatar-preview-card .editor-avatar{animation:none!important}}
