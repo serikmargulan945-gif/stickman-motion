@@ -291,3 +291,24 @@ footer{max-width:none}
 @media(prefers-reduced-motion:reduce){
   .editor-avatar.wood-mannequin,.editor-avatar.wood-mannequin *{animation:none!important}
 }
+
+
+/* Articulation details for the reference mannequin */
+.editor-avatar.wood-mannequin .joint-shoulder-left{left:13px;top:39px;width:15px;height:15px}
+.editor-avatar.wood-mannequin .joint-shoulder-right{right:13px;top:39px;width:15px;height:15px}
+.editor-avatar.wood-mannequin .joint-waist{left:37px;top:78px;width:14px;height:14px}
+.editor-avatar.wood-mannequin .joint-ankle-left{left:25px;top:140px;width:13px;height:13px}
+.editor-avatar.wood-mannequin .joint-ankle-right{right:25px;top:140px;width:13px;height:13px}
+.editor-avatar.wood-mannequin .joint-shoulder-left,
+.editor-avatar.wood-mannequin .joint-shoulder-right{z-index:5}
+.editor-avatar.wood-mannequin .joint-waist{z-index:5}
+.editor-avatar.wood-mannequin .joint-ankle-left,
+.editor-avatar.wood-mannequin .joint-ankle-right{z-index:5}
+.editor-avatar.wood-mannequin .avatar-body{
+  background:
+    radial-gradient(ellipse at 50% 13%,#f1d6a8aa 0 17%,transparent 43%),
+    linear-gradient(100deg,#a87949 0%,#dfbd8c 22%,#c99a62 58%,#a87949 100%);
+}
+.editor-avatar.wood-mannequin .avatar-hand{
+  border-radius:42% 42% 48% 48%;
+}
