@@ -14,18 +14,28 @@ function createRig(){
  const head=new THREE.Group();head.position.y=.23;neck.add(head);sphere(head,0,.24,0,.31,.43,.27,pale);
  const waist=new THREE.Group();waist.position.y=-.64;torso.add(waist);sphere(waist,0,0,0,.31,.16,.25,jointMat);
  const pelvis=new THREE.Group();pelvis.position.y=-.18;waist.add(pelvis);sphere(pelvis,0,-.14,0,.39,.38,.28,pale);
- const arms=[],legs=[];
+ const arms=[],legs=[],hands=[];
  for(const side of [-1,1]){
   const shoulder=new THREE.Group();shoulder.position.set(side*.48,.32,0);torso.add(shoulder);sphere(shoulder,0,0,0,.18,.18,.18,jointMat);
   segment(shoulder,.59,.105,.14,wood);
   const elbow=new THREE.Group();elbow.position.y=-.59;shoulder.add(elbow);sphere(elbow,0,0,0,.12,.12,.12,jointMat);segment(elbow,.59,.075,.105,pale);
-  const hand=new THREE.Group();hand.position.y=-.59;elbow.add(hand);sphere(hand,0,-.08,0,.09,.15,.07,wood);arms.push({shoulder,elbow,hand,side});
+  const hand=new THREE.Group();hand.position.y=-.59;elbow.add(hand);sphere(hand,0,-.08,0,.105,.14,.075,wood);
+  const fingers=[];
+  for(let f=0;f<5;f++){
+   const isThumb=f===0,offset=isThumb?-0.105:(f-2)*.042,baseY=isThumb?-.12:-.19;
+   const finger=new THREE.Group();finger.position.set(offset,baseY,isThumb?.005:0);hand.add(finger);
+   const lengths=isThumb?[.085,.065]:f===4?[.09,.07,.055]:[.105,.08,.06];
+   let parent=finger;
+   lengths.forEach((len,index)=>{const bone=new THREE.Mesh(new THREE.CylinderGeometry(index===0?.018:.014,index===0?.022:.016,len,10),pale);bone.position.y=-len/2;parent.add(bone);const joint=new THREE.Group();joint.position.y=-len;parent.add(joint);sphere(joint,0,0,0,.019,.019,.019,jointMat);parent=joint;});
+   fingers.push({group:finger,index:f});
+  }
+  hands.push({group:hand,fingers,side});arms.push({shoulder,elbow,hand,side});
   const hip=new THREE.Group();hip.position.set(side*.25,-.26,0);pelvis.add(hip);sphere(hip,0,0,0,.17,.17,.17,jointMat);segment(hip,.75,.105,.16,wood);
   const knee=new THREE.Group();knee.position.y=-.75;hip.add(knee);sphere(knee,0,0,0,.115,.12,.115,jointMat);segment(knee,.72,.075,.105,pale);
   const foot=new THREE.Group();foot.position.set(0,-.72,.09);knee.add(foot);sphere(foot,0,-.04,.06,.14,.11,.27,wood);legs.push({hip,knee,foot,side});
  }
  root.position.y=.0;
- return {root,torso,neck,head,waist,pelvis,arms,legs};
+ return {root,torso,neck,head,waist,pelvis,arms,legs,hands};
 }
 function mount(canvas){
  if(canvas.dataset.ready==="1"||!THREE)return;const host=canvas.parentElement;if(!host)return;
@@ -49,6 +59,10 @@ function mount(canvas){
  ];
  controls.forEach(([id,label,object,axis])=>{const row=document.createElement("label");row.className="avatar-joint-control";row.innerHTML='<span>'+label+'</span><input type="range" min="-90" max="90" value="0" step="1" data-joint="'+id+'"><output>0°</output>';const input=row.querySelector("input"),output=row.querySelector("output");input.addEventListener("input",()=>{pose="manual";poseButtons.querySelectorAll("button").forEach(x=>x.classList.remove("active"));object.rotation[axis]=Number(input.value)*Math.PI/180;output.textContent=input.value+"°";});jointGrid.appendChild(row);});
  jointPanel.querySelector(".avatar-joint-reset").addEventListener("click",()=>{controls.forEach(([id,label,object,axis])=>{object.rotation[axis]=0;const input=jointGrid.querySelector('[data-joint="'+id+'"]');input.value="0";input.parentElement.querySelector("output").textContent="0°";});pose="relaxed";poseButtons.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x.dataset.pose==="relaxed"));});
+ const fingerPanel=document.createElement("section");fingerPanel.className="avatar-finger-panel";fingerPanel.innerHTML='<div class="avatar-joint-panel-title">Пальцы и фаланги</div><div class="avatar-finger-grid"></div><button type="button" class="avatar-finger-reset">Разогнуть пальцы</button>';host.appendChild(fingerPanel);
+ const fingerGrid=fingerPanel.querySelector(".avatar-finger-grid"),fingerControls=[];
+ rig.hands.forEach((h,handIndex)=>h.fingers.forEach((f,fingerIndex)=>{const label=(handIndex===0?"Левая":"Правая")+" · "+(["Большой","Указательный","Средний","Безымянный","Мизинец"][fingerIndex]);const row=document.createElement("label");row.className="avatar-joint-control";row.innerHTML='<span>'+label+'</span><input type="range" min="0" max="85" value="0" step="1"><output>0°</output>';const input=row.querySelector("input"),output=row.querySelector("output");input.addEventListener("input",()=>{pose="manual";poseButtons.querySelectorAll("button").forEach(x=>x.classList.remove("active"));const angle=Number(input.value)*Math.PI/180;f.group.rotation.z=(fingerIndex===0?-1:1)*angle*.7;f.group.rotation.x=angle*.25;output.textContent=input.value+"°";});fingerGrid.appendChild(row);fingerControls.push({input,output,finger:f});}));
+ fingerPanel.querySelector(".avatar-finger-reset").addEventListener("click",()=>fingerControls.forEach(({input,output,finger})=>{input.value="0";output.textContent="0°";finger.group.rotation.set(0,0,0);}));
  canvas.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;canvas.setPointerCapture(e.pointerId);});canvas.addEventListener("pointermove",e=>{if(dragging){rig.root.rotation.y+=(e.clientX-lastX)*.012;lastX=e.clientX;}});canvas.addEventListener("pointerup",()=>dragging=false);canvas.addEventListener("pointercancel",()=>dragging=false);
  const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};const ro=new ResizeObserver(resize);ro.observe(host);resize();
  let active=true,frame=0,lastTime=0,jumpStarted=0;const smooth=(a,b,t)=>a+(b-a)*Math.min(1,t);const draw=now=>{if(!active)return;frame=requestAnimationFrame(draw);const time=now*.001,dt=lastTime?Math.min(.05,(now-lastTime)*.001):.016;lastTime=now;
