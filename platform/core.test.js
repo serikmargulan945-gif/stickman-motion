@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRegistry, InputRouter, MotionSDK, createMotionInputFrame, createMotionSDKFrame, SeatedMotionController, validateGameManifest } from "./core.js";
+import { GameRegistry, InputRouter, MotionSDK, createInputFrame, createMotionInputFrame, createMotionSDKFrame, SeatedMotionController, validateGameManifest } from "./core.js";
 
 const manifest = { id: "sample.catch", title: "Catch Test", version: "1.0.0", creator: "Stickman Motion", supportedInputs: ["motion", "touch"] };
 
@@ -22,6 +22,30 @@ test("registry rejects duplicate IDs and filters supported input", () => {
   assert.throws(() => registry.register(manifest), /already registered/);
   assert.equal(registry.list({ input: "motion" }).length, 1);
   assert.equal(registry.list({ input: "keyboard" }).length, 0);
+});
+
+
+test("normalizes touch, keyboard and controller frames for the shared router", () => {
+  const touch = createInputFrame("touch", { "move.x": 1.4, "move.y": -0.4, ignored: NaN }, 25);
+  assert.equal(touch.source, "touch");
+  assert.equal(touch.timestamp, 25);
+  assert.deepEqual({ ...touch.actions }, { "move.x": 1, "move.y": -0.4 });
+  assert.equal(Object.isFrozen(touch), true);
+  assert.equal(Object.isFrozen(touch.actions), true);
+  const router = new InputRouter(["keyboard", "touch"]);
+  const combined = router.compose([
+    touch,
+    createInputFrame("keyboard", { "move.x": -0.7, "jump": 1 }, 30),
+  ]);
+  assert.equal(combined.actions["move.x"], -0.7);
+  assert.equal(combined.actions.jump, 1);
+  assert.equal(combined.timestamp, 30);
+});
+
+test("keeps camera frames on the MotionSDK path and rejects malformed fallback frames", () => {
+  assert.throws(() => createInputFrame("motion", { "move.x": 1 }));
+  assert.throws(() => createInputFrame("keyboard", []));
+  assert.throws(() => createInputFrame("touch", null));
 });
 
 test("missing landmarks produce neutral motion actions", () => {
