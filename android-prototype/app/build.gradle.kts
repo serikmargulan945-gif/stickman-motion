@@ -14,8 +14,8 @@ android {
         applicationId = "dev.stickman.instanthmr"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.2-platform-preview"
+        versionCode = 2
+        versionName = "0.3.0"
     }
 
     sourceSets.getByName("main").assets.srcDir(
