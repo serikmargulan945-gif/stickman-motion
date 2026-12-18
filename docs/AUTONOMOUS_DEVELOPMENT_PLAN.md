@@ -82,3 +82,11 @@ The immediate experience target is a seated-friendly 3D game: a person can sit i
 - Added focused unit-test cases for normalization, immutability, router priority, and invalid fallback inputs. Tests were not executed, per the feature-first instruction.
 - Blockers: none for this task. Seated pose tracking and 3D rendering still need further implementation; no target-phone validation has been performed.
 - Next: inspect the existing 3D avatar/runtime integration and implement one small seated upper-body animation improvement without changing the working renderer wholesale.
+
+
+### 2026-12-18 — Seated preview pose for the 3D avatar
+- Files changed: `platform/avatar-3d.js` and this progress log.
+- Added a dedicated `Сидя` pose to the existing 3D avatar preview controls. The existing procedural rig now eases both legs into a seated configuration (thighs forward, knees flexed), adds a slight forward torso inclination, and keeps the existing head/arm animation and manual joint controls intact.
+- This is a preview pose only: it does not yet create a chair, infer seat height, or connect live seated MotionSDK observations to the avatar. No new dependency or model weights were added.
+- Blockers: visual verification and target-phone/manual testing remain deferred until the core feature set is implemented. The current avatar module loads Three.js from jsDelivr, so offline availability of that preview still depends on the browser cache/network; replacing that existing dependency is outside this scoped change.
+- Next: add a small adapter that applies confidence-aware seated MotionSDK positions to the existing avatar joints, preserving the manual preview controls as fallback.
