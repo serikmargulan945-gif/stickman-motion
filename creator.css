@@ -343,3 +343,78 @@ footer{max-width:none}
 .avatar-finger-panel .avatar-joint-control input{accent-color:#e5c18b}
 .avatar-finger-reset{margin-top:8px;width:100%;border:1px solid #d8b17a88;border-radius:7px;padding:6px;background:#c99a62;color:#20160c;font-weight:800;font-size:10px}
 @media(max-width:420px){.avatar-finger-panel{width:min(128px,41%);font-size:9px;padding:6px}}
+
+
+/* GAME HUB home refresh — simpler, game-first layout */
+:root{--bg:#111318;--panel:#1b1e25;--panel2:#242832;--line:#ffffff16;--text:#f5f6f8;--muted:#a8adb8;--blue:#ff914d;--cyan:#ffc08e}
+body{background:#111318;color:var(--text)}
+.topbar{height:64px;background:#17191fee;border-bottom:1px solid #ffffff12}
+.brand-mark{background:linear-gradient(145deg,#ff9b55,#e56d32);color:#17191f}
+.top-link.active,.tabs button.active{background:#f28a45;border-color:#ffb27e;color:#17191f}
+.primary{background:linear-gradient(135deg,#ff9b55,#e97837);color:#17191f}
+.outline,.quiet,.tabs button{background:#252932;border-color:#ffffff18;color:#e8eaf0}
+.hero.home-hero{max-width:none;min-height:310px;margin:24px auto 22px;padding:32px 34px;border:1px solid #ffffff12;border-radius:22px;background:linear-gradient(110deg,#292d36 0%,#20242c 52%,#35271f 100%);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(220px,.8fr);align-items:center;gap:18px;overflow:hidden}
+.hero-copy{max-width:640px}
+.hero h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.04em;margin:9px 0 12px}
+.hero h1 span{color:#ffad73}
+.hero p{font-size:14px;max-width:520px;color:#c4c7ce}
+.hero-pills{gap:7px;margin-top:17px}
+.hero-pills span{background:#ffffff0b;border-color:#ffffff18;color:#d8dbe1}
+.hero-art{min-height:220px;border-radius:17px;background:radial-gradient(circle at 50% 35%,#f2a46e 0,#9d5738 22%,#34313a 58%,#242832 100%);border:1px solid #ffffff18}
+.hero-glow{background:#ff9c5a;filter:blur(45px);opacity:.24}
+.floating-tile{background:#272b34;border:1px solid #ffffff30;box-shadow:0 14px 30px #0006}
+.tile-main{background:linear-gradient(145deg,#ffab70,#e56d32);color:#1a1b20}
+.tile-left,.tile-right{color:#ffd0ac}
+.hero-art-caption{color:#f6c6a4}
+main{width:min(1180px,100% - 32px)}
+.tabs{gap:6px;margin-top:8px}
+.tabs button{min-width:100px}
+.view{padding:25px 0 55px}
+.section-heading{align-items:center;margin-bottom:16px}
+.section-heading h2{margin:5px 0;font-size:clamp(24px,4vw,32px)}
+.section-heading p{font-size:12px}
+.search{background:#1b1e25;border-color:#ffffff1c}
+.category-bar{gap:8px;margin:16px 0 20px}
+.category-chip{background:#20242c;border-color:#ffffff17;color:#d9dce3}
+.category-chip.active{background:#f28a45;color:#17191f;border-color:#f28a45}
+.game-shelf{margin:20px 0 28px}
+.shelf-heading{margin-bottom:12px}
+.shelf-heading h3,.catalog-all-heading h3{font-size:19px;margin:4px 0}
+.shelf-heading p{display:none}
+.shelf-count{background:#242832;color:#c4c8d0;border:1px solid #ffffff12}
+.shelf-card{background:#20242c;border-color:#ffffff15;border-radius:14px;min-width:190px}
+.shelf-art,.template-art{background:radial-gradient(circle at 50% 35%,#d68a59,#70452f 68%,#272a32)}
+.shelf-art.adventure,.template-art.adventure{background:radial-gradient(circle at 50% 35%,#9b82d4,#4b3c72 68%,#272a32)}
+.shelf-art.arcade,.template-art.arcade{background:radial-gradient(circle at 50% 35%,#62b6a5,#285c57 68%,#272a32)}
+.catalog-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.template-card{display:flex;flex-direction:column;min-height:0;background:#20242c;border:1px solid #ffffff14;border-radius:15px;transition:transform .18s,border-color .18s}
+.template-card:hover{transform:translateY(-3px);border-color:#ffad7355}
+.template-art{height:132px;min-height:132px;font-size:42px;position:relative}
+.template-info{padding:13px;display:flex;flex-direction:column;flex:1}
+.template-info h3{font-size:16px;margin:8px 0 4px}
+.template-info p{font-size:11px;line-height:1.45;min-height:32px}
+.template-info .chips span{background:#ffffff0b;border-color:#ffffff12;color:#e2e4e9}
+.template-actions{display:flex;gap:7px;margin-top:auto;padding-top:10px}
+.template-actions button{flex:1;padding:10px 8px;font-size:11px}
+.favorite-toggle{background:#171a20e8;color:#fff;border:1px solid #ffffff28}
+.creator-promo{background:linear-gradient(110deg,#292d36,#38271f);border-color:#ffffff16}
+footer{border-color:#ffffff12;color:#888e99}
+@media(max-width:760px){
+ .topbar{height:auto;min-height:60px;padding:10px 14px;flex-wrap:wrap;gap:8px}
+ .top-links{order:3;width:100%;display:flex;justify-content:space-between}
+ .top-link{flex:1}
+ #backHome{display:none}
+ .hero.home-hero{margin:14px auto 16px;padding:22px 18px;grid-template-columns:1fr;min-height:0}
+ .hero-art{min-height:145px;max-height:155px}
+ .hero-pills{display:none}
+ .catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .template-art{height:108px;min-height:108px}
+ .template-info{padding:10px}
+ .template-info h3{font-size:14px}
+ .template-info p{font-size:10px}
+ .template-actions{flex-wrap:wrap}
+ .template-actions button{font-size:10px;padding:9px 6px}
+ .section-heading{align-items:stretch;flex-direction:column}
+ .search{width:100%}
+}
+@media(max-width:380px){.catalog-grid{grid-template-columns:1fr}.template-art{height:125px}}
