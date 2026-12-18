@@ -129,17 +129,9 @@ function renderCatalog(query = "", category = activeCategory) {
   const nonMotionGames = allTemplates.filter((item) => item.category !== "motion");
   const favoriteShelf = showShelves && favoriteGames.length ? `<section class="game-shelf" aria-label="Избранное"><div class="shelf-heading"><div><span class="eyebrow">ТВОЯ КОЛЛЕКЦИЯ</span><h3>Избранное</h3><p>Игры, которые ты сохранил на этом устройстве.</p></div><span class="shelf-count">${favoriteGames.length} игр</span></div><div class="shelf-track">${favoriteGames.map(renderShelfCard).join("")}</div></section>` : "";
   const shelves = showShelves ? `
-    <section class="game-shelf" aria-label="Подборка для знакомства">
-      <div class="shelf-heading"><div><span class="eyebrow">НАЧНИ ОТСЮДА</span><h3>Подборка для знакомства</h3><p>Небольшие демо, с которых удобно начать.</p></div><span class="shelf-count">${allTemplates.length} демо</span></div>
+    <section class="game-shelf" aria-label="Рекомендуемые игры">
+      <div class="shelf-heading"><div><span class="eyebrow">РЕКОМЕНДУЕМ</span><h3>Попробуй эти игры</h3></div><span class="shelf-count">${allTemplates.length} игр</span></div>
       <div class="shelf-track">${allTemplates.slice(0, 4).map(renderShelfCard).join("")}</div>
-    </section>
-    <section class="game-shelf" aria-label="Игры с управлением движением">
-      <div class="shelf-heading"><div><span class="eyebrow">ОСОБЕННОСТЬ ПЛАТФОРМЫ</span><h3>Игры с управлением движением</h3><p>Попробуй взаимодействовать с игрой через камеру.</p></div><span class="shelf-count">${motionGames.length} демо</span></div>
-      <div class="shelf-track">${motionGames.length ? motionGames.map(renderShelfCard).join("") : '<p class="empty">Пока нет демо в этой подборке.</p>'}</div>
-    </section>
-    <section class="game-shelf" aria-label="Игры без камеры">
-      <div class="shelf-heading"><div><span class="eyebrow">ИГРАЙ ПО-СВОЕМУ</span><h3>Игры без камеры</h3><p>Шаблоны для сенсорного экрана, клавиатуры и геймпада.</p></div><span class="shelf-count">${nonMotionGames.length} демо</span></div>
-      <div class="shelf-track">${nonMotionGames.length ? nonMotionGames.map(renderShelfCard).join("") : '<p class="empty">Пока нет демо в этой подборке.</p>'}</div>
     </section>` : "";
   const continueButton = hasSavedProject ? '<button class="outline continue-project" data-continue-project>Продолжить последний проект ↗</button>' : "";
   const grid = templates.length ? templates.map((item) => {
@@ -148,11 +140,11 @@ function renderCatalog(query = "", category = activeCategory) {
     return `
     <article class="template-card">
       <div class="template-art ${escapeHtml(item.category)}"><span>${glyph}</span>${favoriteButton(item)}</div>
-      <div class="template-info"><div class="chips"><span>${categoryName}</span><span>Демо</span></div>
-        <h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p>
-        <small>Управление: ${item.supportedInputs.map(escapeHtml).join(" · ")}</small>
-        <small class="template-requirement">${item.supportedInputs.includes("motion") ? "Камера запрашивается при запуске" : "Камера не требуется"}</small>
-        <div class="template-actions"><button class="outline" data-details-template="${escapeHtml(item.id)}">Подробнее</button><button class="primary" data-play-template="${escapeHtml(item.id)}">▶ Играть</button><button class="outline" data-create-template="${escapeHtml(item.id)}">Создать на основе</button></div>
+      <div class="template-info">
+        <div class="chips"><span>${categoryName}</span></div>
+        <h3>${escapeHtml(item.title)}</h3>
+        <p>${escapeHtml(item.description)}</p>
+        <div class="template-actions"><button class="primary" data-play-template="${escapeHtml(item.id)}">▶ Играть</button><button class="outline" data-details-template="${escapeHtml(item.id)}">Подробнее</button></div>
       </div>
     </article>`;
   }).join("") : '<p class="empty">Игры по этому запросу не найдены.</p>';
