@@ -90,3 +90,11 @@ The immediate experience target is a seated-friendly 3D game: a person can sit i
 - This is a preview pose only: it does not yet create a chair, infer seat height, or connect live seated MotionSDK observations to the avatar. No new dependency or model weights were added.
 - Blockers: visual verification and target-phone/manual testing remain deferred until the core feature set is implemented. The current avatar module loads Three.js from jsDelivr, so offline availability of that preview still depends on the browser cache/network; replacing that existing dependency is outside this scoped change.
 - Next: add a small adapter that applies confidence-aware seated MotionSDK positions to the existing avatar joints, preserving the manual preview controls as fallback.
+
+
+### 2026-12-19 — Seated avatar pose mapping contract
+- Files changed: `platform/seated-avatar-pose.js` and this progress log.
+- Added a renderer-neutral adapter that maps the existing seated MotionSDK frame into avatar-relative head, shoulder, elbow, wrist, and optional hip positions. Coordinates are centered between the shoulders and expressed in shoulder-width units, with +Y upward and an optional horizontal mirror.
+- The adapter requires confident shoulder anchors before declaring the pose ready. Individual low-confidence or missing joints are omitted rather than replaced with zero, allowing a renderer to retain/blend its last stable pose. It does not mutate the input frame or depend on Three.js.
+- Blockers: the existing avatar preview still has no public rig-update API, so this adapter is not yet wired into live 3D rendering. No device/manual checks or automated tests were run.
+- Next: add a small, explicit pose-application boundary to the existing avatar renderer and define how missing joints blend toward neutral without overwriting manual controls.
