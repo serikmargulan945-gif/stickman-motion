@@ -98,3 +98,10 @@ The immediate experience target is a seated-friendly 3D game: a person can sit i
 - The adapter requires confident shoulder anchors before declaring the pose ready. Individual low-confidence or missing joints are omitted rather than replaced with zero, allowing a renderer to retain/blend its last stable pose. It does not mutate the input frame or depend on Three.js. Added focused unit-test cases for normalization, mirroring, confidence filtering, and invalid frames; these tests were not run.
 - Blockers: the existing avatar preview still has no public rig-update API, so this adapter is not yet wired into live 3D rendering. No device/manual checks or automated tests were run.
 - Next: add a small, explicit pose-application boundary to the existing avatar renderer and define how missing joints blend toward neutral without overwriting manual controls.
+
+### 2026-12-20 — Seated pose smoothing boundary
+- Files changed: `platform/seated-avatar-pose-driver.js`, `platform/seated-avatar-pose-driver.test.js`, and this progress log.
+- Added a renderer-neutral `SeatedPoseSmoother` between mapped MotionSDK pose data and a future rig adapter. It applies time-based exponential smoothing, briefly holds missing joints, then eases them toward neutral; stale frames cannot reintroduce old positions. Output is immutable and uses named upper-body/hip joints.
+- Added focused test cases for smoothing, missing-joint fallback, stale-frame handling, and malformed input. Tests were not executed; no target-phone/manual checks were performed.
+- Blockers: the current procedural avatar preview is a self-contained script without an exported rig-update API. The new smoother is therefore a stable boundary module, not yet connected to visible 3D bones. The next integration should expose a narrow update method from the existing renderer rather than rewrite it.
+- Next: add a minimal rig-update API to the current avatar preview and map smoothed head/arm/torso joint positions to its existing groups, retaining the seated preview pose and manual controls as fallback.
