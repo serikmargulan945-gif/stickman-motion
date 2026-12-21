@@ -105,3 +105,12 @@ The immediate experience target is a seated-friendly 3D game: a person can sit i
 - Added focused test cases for smoothing, missing-joint fallback, stale-frame handling, and malformed input. Tests were not executed; no target-phone/manual checks were performed.
 - Blockers: the current procedural avatar preview is a self-contained script without an exported rig-update API. The new smoother is therefore a stable boundary module, not yet connected to visible 3D bones. The next integration should expose a narrow update method from the existing renderer rather than rewrite it.
 - Next: add a minimal rig-update API to the current avatar preview and map smoothed head/arm/torso joint positions to its existing groups, retaining the seated preview pose and manual controls as fallback.
+
+
+### 2026-12-21 — First renderer-facing seated motion bridge
+- Files changed: `platform/avatar-3d.js` and this progress log.
+- Added a narrow canvas API: `setSeatedPose(pose)` accepts the renderer-neutral seated pose output (including the smoother output), and `clearSeatedPose()` returns the preview to its relaxed fallback. Added a Motion mode selector. The existing renderer and procedural rig remain in place.
+- The bridge maps shoulder-to-elbow and elbow-to-wrist vectors into shoulder/elbow rotations, uses shoulder alignment/depth for torso orientation, and maps head offsets to head rotation. Existing manual joint editing remains available; choosing Motion explicitly switches out of manual mode.
+- Blockers/limitations: this is the first renderer connection, not a complete live camera pipeline. No code in this task connects the Android/web camera stream to the canvas API. Missing joints currently retain their existing joint rotation rather than using a dedicated per-joint neutral blend at the rig boundary. The canvas API is local to each avatar canvas and must be called by the future client integration.
+- Validation: automated tests and manual/target-phone checks were not run, as requested. No performance or visual correctness claims are made.
+- Next: inspect the web/creator runtime for the cleanest place to connect mapped + smoothed MotionSDK frames to `canvas.setSeatedPose`; preserve touch/manual fallback and avoid coupling the renderer to camera-specific landmarks.
