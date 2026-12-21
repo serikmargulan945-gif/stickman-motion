@@ -48,10 +48,18 @@ function mount(canvas){
  try{const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.outputColorSpace=THREE.SRGBColorSpace;
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,.1,30);camera.position.set(0,1.15,8.0);camera.lookAt(0,1.15,0);
  scene.add(new THREE.HemisphereLight(0xffe8c8,0x46301d,2.1));const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-3,5,5);scene.add(key);const fill=new THREE.DirectionalLight(0xe7b77e,1.1);fill.position.set(3,2,-3);scene.add(fill);
- const rig=createRig();scene.add(rig.root);let dragging=false,lastX=0,pose="relaxed";
- const poseButtons=document.createElement("div");poseButtons.className="avatar-pose-controls";poseButtons.innerHTML='<button type="button" data-pose="relaxed">Обычная</button><button type="button" data-pose="t">Т-поза</button><button type="button" data-pose="hands">Руки вверх</button><button type="button" data-pose="seated">Сидя</button><button type="button" data-pose="walk">Ходьба</button><button type="button" data-pose="run">Бег</button><button type="button" data-pose="jump">Прыжок</button>';host.appendChild(poseButtons);
+ const rig=createRig();scene.add(rig.root);let dragging=false,lastX=0,pose="relaxed",seatedPose=null;
+ const poseButtons=document.createElement("div");poseButtons.className="avatar-pose-controls";poseButtons.innerHTML='<button type="button" data-pose="relaxed">Обычная</button><button type="button" data-pose="t">Т-поза</button><button type="button" data-pose="hands">Руки вверх</button><button type="button" data-pose="seated">Сидя</button><button type="button" data-pose="motion">Motion</button><button type="button" data-pose="walk">Ходьба</button><button type="button" data-pose="run">Бег</button><button type="button" data-pose="jump">Прыжок</button>';host.appendChild(poseButtons);
  poseButtons.addEventListener("click",e=>{const b=e.target.closest("[data-pose]");if(b){pose=b.dataset.pose;poseButtons.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));}});poseButtons.querySelector("[data-pose=relaxed]").classList.add("active");
 
+ // Public bridge for the output of mapSeatedMotionToAvatarPose + SeatedPoseSmoother.
+ canvas.setSeatedPose=(value)=>{
+  if(!value||value.profile!=="seated"||!value.joints||typeof value.joints!=="object")return false;
+  seatedPose=value;pose="motion";
+  poseButtons.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x.dataset.pose==="motion"));
+  return true;
+ };
+ canvas.clearSeatedPose=()=>{seatedPose=null;pose="relaxed";poseButtons.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x.dataset.pose==="relaxed"));};
  const jointPanel=document.createElement("section");jointPanel.className="avatar-joint-panel";jointPanel.innerHTML='<div class="avatar-joint-panel-title">Настройка суставов</div><div class="avatar-joint-grid"></div><button type="button" class="avatar-joint-reset">Сбросить суставы</button>';host.appendChild(jointPanel);
  const jointGrid=jointPanel.querySelector(".avatar-joint-grid");
  const controls=[
@@ -79,9 +87,28 @@ function mount(canvas){
   if(pose!=="jump")jumpStarted=0;
   const jumpT=jumpStarted?Math.min(1,(now-jumpStarted)/950):0,jumpY=jumpStarted?Math.sin(jumpT*Math.PI)*.72:0;
   const armTarget=pose==="t"?Math.PI/2:pose==="hands"?Math.PI*.88:0;
-  if(!manual)rig.arms.forEach(a=>{const target=gait?0:pose==="relaxed"||pose==="jump"?0:armTarget*a.side;a.shoulder.rotation.z=smooth(a.shoulder.rotation.z,target,.12);a.shoulder.rotation.x=smooth(a.shoulder.rotation.x,gait?-step*.42*a.side:pose==="jump"?-.18:0,.18);a.elbow.rotation.z=smooth(a.elbow.rotation.z,pose==="hands"?-.12:0,.12);});
+  const motion=pose==="motion"&&seatedPose?.ready?seatedPose.joints:null;
+  const point=(name)=>motion?.[name];
+  const angleDown=(a,b)=>Math.atan2(-(b.x-a.x),-(b.y-a.y));
+  if(!manual)rig.arms.forEach(a=>{
+   const left=a.side===-1,pS=point(left?"leftShoulder":"rightShoulder"),pE=point(left?"leftElbow":"rightElbow"),pW=point(left?"leftWrist":"rightWrist");
+   const target=motion&&pS&&pE?angleDown(pS,pE):gait?0:pose==="relaxed"||pose==="jump"||pose==="motion"?0:armTarget*a.side;
+   a.shoulder.rotation.z=smooth(a.shoulder.rotation.z,target,.12);
+   a.shoulder.rotation.x=smooth(a.shoulder.rotation.x,motion&&pS&&pE?Math.atan2(pE.z-pS.z,Math.max(.001,Math.hypot(pE.x-pS.x,pE.y-pS.y))):gait?-step*.42*a.side:pose==="jump"?-.18:0,.18);
+   const elbowTarget=motion&&pS&&pE&&pW?angleDown(pE,pW)-angleDown(pS,pE):pose==="hands"?-.12:0;
+   a.elbow.rotation.z=smooth(a.elbow.rotation.z,elbowTarget,.12);
+   if(motion&&pE&&pW)a.hand.rotation.x=smooth(a.hand.rotation.x,Math.atan2(pW.z-pE.z,Math.max(.001,Math.hypot(pW.x-pE.x,pW.y-pE.y))),.12);
+  });
   if(!manual)rig.legs.forEach(l=>{const seated=pose==="seated";const swing=gait?step*.48*l.side:pose==="jump"?-.22:seated?-1.12:0;l.hip.rotation.x=smooth(l.hip.rotation.x,swing,.2);l.knee.rotation.x=smooth(l.knee.rotation.x,gait?Math.max(0,step*l.side)*.62:pose==="jump"?.48:seated?1.22:0,.2);l.foot.rotation.x=smooth(l.foot.rotation.x,gait?-swing*.35:pose==="jump"?-.2:seated?-.12:0,.2);});
-  rig.root.position.y=smooth(rig.root.position.y,jumpY,.22);if(!manual){rig.torso.rotation.z=smooth(rig.torso.rotation.z,0,.12);rig.torso.rotation.x=smooth(rig.torso.rotation.x,pose==="seated"?-.07:0,.12);rig.head.rotation.y=Math.sin(time*.45)*.035;}rig.torso.position.y=1.72+Math.sin(time*1.7)*.012+(gait?Math.abs(step)*.025:0);
+  rig.root.position.y=smooth(rig.root.position.y,jumpY,.22);if(!manual){
+   const ls=point("leftShoulder"),rs=point("rightShoulder"),head=point("head");
+   const roll=motion&&ls&&rs?Math.atan2(rs.y-ls.y,Math.max(.001,rs.x-ls.x)):0;
+   const depth=motion&&ls&&rs?Math.atan2(rs.z-ls.z,Math.max(.001,Math.hypot(rs.x-ls.x,rs.y-ls.y))):pose==="seated"?-.07:0;
+   rig.torso.rotation.z=smooth(rig.torso.rotation.z,roll,.12);
+   rig.torso.rotation.x=smooth(rig.torso.rotation.x,depth,.12);
+   if(motion&&head){rig.head.rotation.y=smooth(rig.head.rotation.y,head.x*.35,.12);rig.head.rotation.x=smooth(rig.head.rotation.x,head.z*.35,.12);}
+   else rig.head.rotation.y=Math.sin(time*.45)*.035;
+  }rig.torso.position.y=1.72+Math.sin(time*1.7)*.012+(gait?Math.abs(step)*.025:0);
   if(jumpStarted&&jumpT>=1){pose="relaxed";poseButtons.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x.dataset.pose==="relaxed"));jumpStarted=0;}
   if(!dragging&& !gait)rig.root.rotation.y+=.0012;renderer.render(scene,camera);};draw(performance.now());canvas.dataset.ready="1";canvas.hidden=false;
  const fallback=host.querySelector(".editor-avatar");if(fallback)fallback.hidden=true;canvas.setAttribute("aria-label","Объёмный деревянный манекен. Перетаскивай для поворота. Используй кнопки поз.");
