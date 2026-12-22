@@ -114,3 +114,11 @@ The immediate experience target is a seated-friendly 3D game: a person can sit i
 - Blockers/limitations: this is the first renderer connection, not a complete live camera pipeline. No code in this task connects the Android/web camera stream to the canvas API. Missing joints currently retain their existing joint rotation rather than using a dedicated per-joint neutral blend at the rig boundary. The canvas API is local to each avatar canvas and must be called by the future client integration.
 - Validation: automated tests and manual/target-phone checks were not run, as requested. No performance or visual correctness claims are made.
 - Next: inspect the web/creator runtime for the cleanest place to connect mapped + smoothed MotionSDK frames to `canvas.setSeatedPose`; preserve touch/manual fallback and avoid coupling the renderer to camera-specific landmarks.
+
+
+### 2026-12-22 — Web creator seated motion to 3D avatar connection
+- Files changed: `creator.js` and this progress log.
+- Connected the existing seated MotionSDK frame callback to `mapSeatedMotionToAvatarPose`, then `SeatedPoseSmoother`, then the existing avatar canvas `setSeatedPose` bridge. The mapping enables horizontal mirroring to match the creator's mirrored front-camera preview. The smoother is reset and the avatar bridge is cleared when the camera is disabled or preview stops.
+- This closes the previously missing web-creator connection between camera frames and the 3D preview, provided the existing avatar canvas has mounted. It does not establish Android parity or prove visual correctness; the preview still uses the existing remote MediaPipe WASM/model assets. No new model weights or paid services were added.
+- Blockers/limitations: the creator uses MediaPipe Pose Landmarker Lite from remote CDN/storage URLs; fully offline inference and a self-contained distributable model remain unresolved. The canvas mount timing and visual coordinate conventions have not been verified in a browser. Automated tests and target-phone/manual checks were not run.
+- Next: add a small, explicit readiness/diagnostic signal for the avatar motion path and ensure frames arriving before the canvas mounts are not silently lost; then audit seated torso/pelvis orientation and input fallback.
