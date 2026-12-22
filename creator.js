@@ -4,6 +4,8 @@ import { createEditorProject, addEditorScene, addSceneObject, updateSceneObject,
 import { createGameRuntime, dispatchGameEvent, stepGameRuntime } from "./platform/runtime.js";
 import { MotionGameBridge } from "./platform/motion-bridge.js";
 import { MotionCamera } from "./platform/motion-camera.js";
+import { mapSeatedMotionToAvatarPose } from "./platform/seated-avatar-pose.js";
+import { SeatedPoseSmoother } from "./platform/seated-avatar-pose-driver.js";
 
 const $ = (selector) => document.querySelector(selector);
 const catalogRoot = $("#catalogGrid");
@@ -26,6 +28,7 @@ let previewLastFrame = 0;
 let motionLastFrameAt = 0;
 let motionProfile = "сидя";
 const motionCamera = new MotionCamera();
+const seatedPoseSmoother = new SeatedPoseSmoother();
 let motionVideoElement = null;
 const motionBridge = new MotionGameBridge({ onEvent: (motionEvent) => {
   if (!previewActive || !previewRuntime) return;
@@ -357,6 +360,8 @@ async function toggleMotionCamera() {
   if (motionCamera.running) {
     motionCamera.stop();
     motionBridge.reset();
+    seatedPoseSmoother.reset();
+    editorRoot.querySelector(".scene-stage .avatar-3d-canvas")?.clearSeatedPose?.();
     motionLastFrameAt = 0;
     if (motionVideoElement) motionVideoElement.style.display = "none";
     if (button) button.textContent = "Включить камеру";
@@ -369,9 +374,16 @@ async function toggleMotionCamera() {
     motionVideoElement.style.display = "block";
     if (button) button.disabled = true;
     await motionCamera.start(motionVideoElement, (frame) => {
-      motionBridge.ingest(frame, Date.now());
-      motionLastFrameAt = Date.now();
+      const now = Date.now();
+      motionBridge.ingest(frame, now);
+      motionLastFrameAt = now;
       motionProfile = frame.profile === "seated" ? "сидя" : "стоя";
+      if (frame.profile === "seated") {
+        const mappedPose = mapSeatedMotionToAvatarPose(frame, { mirrorX: true });
+        const smoothedPose = seatedPoseSmoother.update(mappedPose, now);
+        const avatarCanvas = editorRoot.querySelector(".scene-stage .avatar-3d-canvas");
+        if (avatarCanvas?.dataset.ready === "1") avatarCanvas.setSeatedPose(smoothedPose);
+      }
     });
     if (button) { button.disabled = false; button.textContent = "Отключить камеру"; }
     notify("Камера подключена. Движения управляют событиями игры.");
@@ -411,6 +423,8 @@ function stopPreview() {
   previewActive = false;
   motionCamera.stop();
   motionBridge.reset();
+  seatedPoseSmoother.reset();
+  editorRoot.querySelector(".scene-stage .avatar-3d-canvas")?.clearSeatedPose?.();
   motionLastFrameAt = 0;
   if (motionVideoElement) motionVideoElement.style.display = "none";
   if (previewFrameId) cancelAnimationFrame(previewFrameId);
