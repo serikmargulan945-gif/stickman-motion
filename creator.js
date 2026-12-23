@@ -27,6 +27,8 @@ let previewFrameId = 0;
 let previewLastFrame = 0;
 let motionLastFrameAt = 0;
 let motionProfile = "сидя";
+let pendingSeatedPose = null;
+let motionAvatarStatus = "waiting";
 const motionCamera = new MotionCamera();
 const seatedPoseSmoother = new SeatedPoseSmoother();
 let motionVideoElement = null;
@@ -305,9 +307,23 @@ function addBlock(event, action, when, targetId) {
   } catch (error) { notify(error.message); }
 }
 
+function applyPendingSeatedPose() {
+  if (!pendingSeatedPose) return false;
+  const canvas = editorRoot.querySelector(".scene-stage .avatar-3d-canvas");
+  if (canvas?.dataset.ready !== "1" || typeof canvas.setSeatedPose !== "function") {
+    motionAvatarStatus = "initializing";
+    return false;
+  }
+  const applied = canvas.setSeatedPose(pendingSeatedPose);
+  motionAvatarStatus = applied ? (pendingSeatedPose.ready ? "ready" : "tracking") : "unavailable";
+  return applied;
+}
+
 function startPreview() {
   if (!project || !currentScene()) { notify("Сначала создай проект."); return; }
   previewActive = true;
+  pendingSeatedPose = null;
+  motionAvatarStatus = "waiting";
   motionBridge.reset();
   previewRuntime = createGameRuntime(project, activeSceneId);
   previewRuntime = dispatchGameEvent(previewRuntime, "onStart");
@@ -361,6 +377,8 @@ async function toggleMotionCamera() {
     motionCamera.stop();
     motionBridge.reset();
     seatedPoseSmoother.reset();
+    pendingSeatedPose = null;
+    motionAvatarStatus = "waiting";
     editorRoot.querySelector(".scene-stage .avatar-3d-canvas")?.clearSeatedPose?.();
     motionLastFrameAt = 0;
     if (motionVideoElement) motionVideoElement.style.display = "none";
@@ -380,9 +398,13 @@ async function toggleMotionCamera() {
       motionProfile = frame.profile === "seated" ? "сидя" : "стоя";
       if (frame.profile === "seated") {
         const mappedPose = mapSeatedMotionToAvatarPose(frame, { mirrorX: true });
-        const smoothedPose = seatedPoseSmoother.update(mappedPose, now);
-        const avatarCanvas = editorRoot.querySelector(".scene-stage .avatar-3d-canvas");
-        if (avatarCanvas?.dataset.ready === "1") avatarCanvas.setSeatedPose(smoothedPose);
+        pendingSeatedPose = seatedPoseSmoother.update(mappedPose, now);
+        motionAvatarStatus = mappedPose.ready ? "initializing" : "tracking";
+        applyPendingSeatedPose();
+      } else {
+        pendingSeatedPose = null;
+        motionAvatarStatus = "unsupported-profile";
+        editorRoot.querySelector(".scene-stage .avatar-3d-canvas")?.clearSeatedPose?.();
       }
     });
     if (button) { button.disabled = false; button.textContent = "Отключить камеру"; }
@@ -401,6 +423,7 @@ function previewTick(timestamp) {
   previewRuntime = stepGameRuntime(previewRuntime, delta);
   const stage = editorRoot.querySelector(".scene-stage");
   if (stage) {
+    applyPendingSeatedPose();
     const objects = Object.values(previewRuntime.objects);
     const visibilityChanged = objects.some((obj) => Boolean(stage.querySelector('[data-preview-object="' + obj.id + '"]')) !== obj.visible);
     if (visibilityChanged) renderPreview();
@@ -415,7 +438,11 @@ function previewTick(timestamp) {
     const score = stage.querySelector("#previewScore");
     if (score && score.textContent !== String(previewRuntime.score)) score.textContent = String(previewRuntime.score);
     const motionStatus = stage.querySelector("#motionInputStatus");
-    if (motionStatus) motionStatus.textContent = Date.now() - motionLastFrameAt < 500 ? "ДВИЖЕНИЕ: ПОДКЛЮЧЕНО · " + motionProfile : "ДВИЖЕНИЕ: ОЖИДАНИЕ КАМЕРЫ";
+    if (motionStatus) {
+      const fresh = Date.now() - motionLastFrameAt < 500;
+      const avatarLabel = motionAvatarStatus === "ready" ? "АВАТАР: ГОТОВ" : motionAvatarStatus === "initializing" ? "АВАТАР: ЗАГРУЗКА" : motionAvatarStatus === "tracking" ? "АВАТАР: ОЖИДАЕТ ПЛЕЧИ" : motionAvatarStatus === "unavailable" ? "АВАТАР: НЕДОСТУПЕН" : motionAvatarStatus === "unsupported-profile" ? "АВАТАР: НУЖЕН РЕЖИМ СИДЯ" : "АВАТАР: ОЖИДАНИЕ";
+      motionStatus.textContent = fresh ? "ДВИЖЕНИЕ: ПОДКЛЮЧЕНО · " + motionProfile + " · " + avatarLabel : motionCamera.running ? "ДВИЖЕНИЕ: НЕТ НОВЫХ КАДРОВ · " + avatarLabel : "ДВИЖЕНИЕ: ОЖИДАНИЕ КАМЕРЫ";
+    }
   }
   previewFrameId = requestAnimationFrame(previewTick);
 }
@@ -424,6 +451,8 @@ function stopPreview() {
   motionCamera.stop();
   motionBridge.reset();
   seatedPoseSmoother.reset();
+  pendingSeatedPose = null;
+  motionAvatarStatus = "waiting";
   editorRoot.querySelector(".scene-stage .avatar-3d-canvas")?.clearSeatedPose?.();
   motionLastFrameAt = 0;
   if (motionVideoElement) motionVideoElement.style.display = "none";
