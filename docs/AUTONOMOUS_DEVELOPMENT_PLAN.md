@@ -122,3 +122,11 @@ The immediate experience target is a seated-friendly 3D game: a person can sit i
 - This closes the previously missing web-creator connection between camera frames and the 3D preview, provided the existing avatar canvas has mounted. It does not establish Android parity or prove visual correctness; the preview still uses the existing remote MediaPipe WASM/model assets. No new model weights or paid services were added.
 - Blockers/limitations: the creator uses MediaPipe Pose Landmarker Lite from remote CDN/storage URLs; fully offline inference and a self-contained distributable model remain unresolved. The canvas mount timing and visual coordinate conventions have not been verified in a browser. Automated tests and target-phone/manual checks were not run.
 - Next: add a small, explicit readiness/diagnostic signal for the avatar motion path and ensure frames arriving before the canvas mounts are not silently lost; then audit seated torso/pelvis orientation and input fallback.
+
+### 2026-12-23 — Retain seated pose while the 3D avatar initializes
+- Files changed: `creator.js` and this progress log.
+- Added a latest-pose handoff buffer between the camera callback and the 3D canvas. If a normalized/smoothed seated pose arrives before Three.js has mounted the avatar canvas, the newest pose is retained and retried from the preview animation loop instead of being silently discarded.
+- Added a small runtime status distinction for avatar initialization, valid seated tracking, missing shoulder anchors, unavailable bridge, and non-seated profile. Clearing/stopping the camera and stopping the preview clear the buffered pose and reset the status.
+- No dependencies, model weights, or hosted services were added. The change addresses the web creator's canvas mount race only; it does not solve remote MediaPipe asset availability or Android parity.
+- Blockers: visual coordinate correctness and canvas timing still need browser verification later. Automated tests and target-phone/manual checks were not run, per the feature-first plan.
+- Next: add a bounded stale-frame release for the avatar bridge, then audit torso/pelvis orientation and ensure manual/touch fallback is explicit when motion tracking is unavailable.
